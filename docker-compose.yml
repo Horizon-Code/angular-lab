@@ -49,6 +49,11 @@ services:
     environment:
       PORT: "8080"
       MANAGEMENT_PORT: "8081"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/finance
+      DATABASE_USER: finance
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-finance-dev}
+      # Local development only: lets ?scenario=… in the app provoke failures (X-Lab-Scenario header).
+      SPRING_PROFILES_ACTIVE: faults
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:

@@ -7,8 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import dev.horizoncode.financebff.support.IntegrationTest;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
@@ -22,8 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>After changing the API on purpose: {@code ./mvnw test -Dtest=OpenApiContractTest
  * -Dcontract.write=true}, then {@code npm run contract:generate}, and commit both files.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
+@IntegrationTest
 class OpenApiContractTest {
 
   static final Path CONTRACT = Path.of("../../contracts/finance/openapi.json");

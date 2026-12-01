@@ -5,6 +5,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/finance}
+    username: ${DATABASE_USER:finance}
+    password: ${DATABASE_PASSWORD:finance-dev}
 
 server:
   port: ${PORT:8080}
@@ -31,3 +35,8 @@ springdoc:
     path: /api/finance/openapi.json
   # Only the finance contract; not actuator, not the health endpoint's internals.
   paths-to-match: /api/finance/**
+
+# Fault injection for tests and the demo. Only read when the 'faults' profile is active.
+lab:
+  faults:
+    slow-delay: 1500ms

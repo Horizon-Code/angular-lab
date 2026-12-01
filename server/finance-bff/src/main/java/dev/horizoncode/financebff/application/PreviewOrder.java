@@ -30,10 +30,18 @@ public class PreviewOrder {
 
   private final ReferenceDataPort referenceData;
   private final PreviewStorePort previews;
+  private final CoreBankingGateway coreBank;
+  private final CurrentClientPort currentClient;
 
-  public PreviewOrder(ReferenceDataPort referenceData, PreviewStorePort previews) {
+  public PreviewOrder(
+      ReferenceDataPort referenceData,
+      PreviewStorePort previews,
+      CoreBankingGateway coreBank,
+      CurrentClientPort currentClient) {
     this.referenceData = referenceData;
     this.previews = previews;
+    this.coreBank = coreBank;
+    this.currentClient = currentClient;
   }
 
   public record Command(
@@ -52,11 +60,14 @@ public class PreviewOrder {
   public record Rejected(RejectionReason reason) implements Result {}
 
   public Result execute(Command command) {
+    String clientId = currentClient.clientId();
     Instrument instrument =
-        referenceData.instrument(command.symbol()).orElseThrow(() -> new UnknownInstrumentException(command.symbol()));
+        referenceData
+            .instrument(clientId, command.symbol())
+            .orElseThrow(() -> new UnknownInstrumentException(command.symbol()));
     CashAccount account =
         referenceData
-            .cashAccount(command.cashAccountId())
+            .cashAccount(clientId, command.cashAccountId())
             .orElseThrow(() -> new UnknownCashAccountException(command.cashAccountId()));
 
     OrderDraft draft =
@@ -82,7 +93,17 @@ public class PreviewOrder {
       return new Rejected(RejectionReason.INSUFFICIENT_FUNDS);
     }
 
-    PreviewStorePort.StoredPreview stored = previews.save(command);
-    return new Ok(stored.id(), priced.estimatedTotal(), priced.fees(), priced.fxRate(), false);
+    CoreBankingGateway.Assessment assessment =
+        coreBank.assess(
+            new CoreBankingGateway.OrderRequest(
+                clientId, command.symbol(), command.side(), command.type(), command.quantity(), command.price()));
+    return switch (assessment) {
+      case CoreBankingGateway.Refused refused -> new Rejected(refused.reason());
+      case CoreBankingGateway.Acceptable acceptable -> {
+        PreviewStorePort.StoredPreview stored = previews.save(clientId, command);
+        yield new Ok(
+            stored.id(), priced.estimatedTotal(), priced.fees(), priced.fxRate(), acceptable.consentRequired());
+      }
+    };
   }
 }
