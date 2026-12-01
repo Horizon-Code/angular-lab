@@ -1,0 +1,27 @@
+# Configuration comes from outside the image (env vars / mounted files); these are safe defaults.
+spring:
+  application:
+    name: finance-bff
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+# Probes and metrics live on their own port: never exposed through the public ingress.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

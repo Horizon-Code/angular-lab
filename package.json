@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "scripts": {
     "start": "concurrently -n shell,finance,banking -c green,blue,magenta \"ng serve shell\" \"ng serve finance-shell\" \"ng serve finance-banking\"",
+    "stack:up": "docker compose up -d --build --wait",
+    "stack:down": "docker compose down",
+    "start:all": "npm run stack:up && npm start",
+    "server:test": "cd server/finance-bff && ./mvnw -B verify",
     "build": "ng build shell && ng build finance-shell && ng build finance-banking",
     "test": "npm run test:domain && ng test shell --watch=false && ng test finance-banking --watch=false",
     "test:domain": "vitest run --config vitest.domain.config.ts",

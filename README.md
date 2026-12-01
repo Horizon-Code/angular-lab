@@ -12,7 +12,13 @@ flowchart TD
   S -.-> H["health-shell<br/>level 2 · coming soon"]
   F --> B["finance-banking<br/>level 3 · buy/sell equities & ETFs"]
   F -.-> C["finance-crypto<br/>level 3 · coming soon"]
+  B -- "/api/finance" --> BFF["finance-bff<br/>Java · Spring Boot · BFF"]
+  BFF --> DB[("PostgreSQL")]
+  BFF --> IDP["OIDC provider<br/>Keycloak locally · Entra ID in Azure"]
+  BFF --> CORE["core bank<br/>simulated adapter behind a port"]
 ```
+
+The browser sees **one origin**: the three apps and `/api/finance` are served from the same host (the dev proxy locally, an ingress in Kubernetes and Azure). `finance-bff` is a backend for frontend, not a core banking system: the "core bank" does not exist and is replaced by a simulated adapter inside the server.
 
 | Level | App | Port | Role |
 |---|---|---|---|
@@ -35,20 +41,29 @@ Adding an industry is adding a sibling level-2 app; it never touches another ind
 - **The frontend informs, the backend decides.** The buying-power check warns ("your cash looks short") but never blocks the order; the bank's validation at review is final. Rules the client can fully verify (whole quantity, tick size, available position) do block.
 - **Domain knowledge belongs to the project.** The finance rules the agents follow live in [`docs/domain/`](docs/domain/finance-orders.md), not in the factory. The factory stays reusable for any industry; this lab is where finance lives.
 - **The mock API sits at the HTTP layer, owned by the product.** Banking provides its own `HttpClient` with a mock interceptor in its `./routes`, so components use real `HttpClient`/`httpResource` calls against a written contract (`libs/finance/data-access`). The hosts know nothing about banking's API, the lab deploys as static files, and a real BFF replaces the mock by removing one interceptor. The "bank" itself is pure TypeScript with its own tests, and confirming the same preview twice never places two orders.
+- **A Java BFF behind the frontend.** `server/finance-bff` (Spring Boot, Java LTS, Maven) owns the web's contract and is the only thing the browser talks to. Inside it, hexagonal-light layers — `api` → `application` → `domain`, `infrastructure` implementing ports — and the domain is pure Java. ArchUnit enforces both rules in CI, and a provoked test proves each rule still fails on code that breaks it. See [`docs/learn/01-bff-and-layers.md`](docs/learn/01-bff-and-layers.md).
+- **Develop without the cloud.** `docker compose` runs PostgreSQL, Keycloak (the OIDC provider locally and in CI; Microsoft Entra ID plays that role in Azure) and the BFF. The server image carries no configuration, so the same image runs everywhere. Every error raised by a controller leaves the server as RFC 9457 Problem Details (errors raised before the controllers, e.g. by security filters, are covered when authentication lands).
 - **Modern Angular only.** Standalone, zoneless, OnPush, signals, signal inputs, built-in control flow, `inject()`.
 
 ## Run it
 
+Requirements: Node 22, Docker, and Java 25 only if you want to run the server's tests outside Docker.
+
 ```bash
 npm install
+npm run stack:up   # docker compose: PostgreSQL, Keycloak (localhost:8180) and finance-bff (localhost:8080)
 npm start          # serves shell (4200), finance-shell (4201) and finance-banking (4202)
+# or both at once: npm run start:all
 ```
+
+All three dev servers proxy `/api/finance` to `finance-bff` (`proxy.conf.json`): `curl localhost:4200/api/finance/health`. `npm run stack:down` stops the stack.
 
 Open http://localhost:4200 and go to **Finance → Banking**. Each micro-frontend can also run alone: `npx ng serve finance-banking`.
 
 ```bash
 npm test           # domain rules + component tests (Vitest)
 npm run build      # builds the three apps
+npm run server:test  # finance-bff: compile, unit, web and architecture tests (Maven wrapper)
 ```
 
 ## Repository layout
@@ -63,6 +78,10 @@ libs/
   finance/data-access/  API contract and client for /api/finance
   finance/mock-api/     in-browser mock of that API with named scenarios
   shared/ui/          remote loading, error card, design tokens
+server/
+  finance-bff/        Java BFF (Spring Boot): api · application · domain · infrastructure
+infra/keycloak/       local/CI identity provider realm (demo users only)
+docs/learn/           one short study sheet per concept introduced
 .claude/agents/       spec-writer, implementer, reviewer, tester (from the factory)
 .factory/             pinned copy of the factory: house rules, workflow, Angular knowledge
 docs/domain/          finance rules the agents read (project knowledge, not factory knowledge)
@@ -76,6 +95,7 @@ specs/                one spec per feature, written before the code
 - [x] Three-level federation: shell → finance-shell → finance-banking, with fail-soft loading
 - [x] Finance domain: money, currency conversion, order validation, buying-power warning
 - [x] Mock API with named scenarios (accepted, consent, four rejections, server error, network error, slow, empty) — try `?scenario=server-error`
+- [x] Server skeleton: Java BFF with layered architecture, Problem Details, local stack with PostgreSQL and Keycloak, dev proxy
 - [ ] Banking: review step with server validation, consent, confirmation, order list (modify / cancel)
 - [ ] Playwright E2E per acceptance criterion; CI preview deploys with a public URL
 

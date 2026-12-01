@@ -1,0 +1,43 @@
+{
+  "realm": "lab",
+  "enabled": true,
+  "displayName": "Angular Lab (local and CI only)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "finance-bff",
+      "name": "finance-bff (BFF, confidential client)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "local-dev-only-not-a-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:4200/*", "http://localhost:4201/*", "http://localhost:4202/*"],
+      "webOrigins": ["+"],
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4201/*##http://localhost:4202/*" }
+    }
+  ],
+  "users": [
+    {
+      "username": "ana",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Demo",
+      "email": "ana@example.test",
+      "credentials": [{ "type": "password", "value": "ana-demo", "temporary": false }]
+    },
+    {
+      "username": "ben",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ben",
+      "lastName": "Demo",
+      "email": "ben@example.test",
+      "credentials": [{ "type": "password", "value": "ben-demo", "temporary": false }]
+    }
+  ]
+}
