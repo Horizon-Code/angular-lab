@@ -40,7 +40,7 @@ Adding an industry is adding a sibling level-2 app; it never touches another ind
 - **Business rules are framework-free.** `@lab/finance-domain` holds money, currency conversion (including minor units: 100 GBp = 1 GBP), order validation and buying-power checks, with unit tests named after the rules.
 - **The frontend informs, the backend decides.** The buying-power check warns ("your cash looks short") but never blocks the order; the bank's validation at review is final. Rules the client can fully verify (whole quantity, tick size, available position) do block.
 - **Domain knowledge belongs to the project.** The finance rules the agents follow live in [`docs/domain/`](docs/domain/finance-orders.md), not in the factory. The factory stays reusable for any industry; this lab is where finance lives.
-- **The mock API sits at the HTTP layer, owned by the product.** Banking provides its own `HttpClient` with a mock interceptor in its `./routes`, so components use real `HttpClient`/`httpResource` calls against a written contract (`libs/finance/data-access`). The hosts know nothing about banking's API, the lab deploys as static files, and a real BFF replaces the mock by removing one interceptor. The "bank" itself is pure TypeScript with its own tests, and confirming the same preview twice never places two orders.
+- **A real server; only the core bank is simulated.** Banking calls `finance-bff` over real HTTP; there is no mock API in the frontend. Data lives in PostgreSQL (Flyway migrations, `NUMERIC` money). The core bank — the system that would really execute orders — does not exist: a deterministic adapter stands in for it behind a port (`CoreBankingGateway`), and the README never calls the BFF a bank. Failures (closed market, rejections, consent, 500s, slowness, an empty list) are provoked **on the server** with the `faults` profile and an `X-Lab-Scenario` header; the profile is off by default and a test proves the header is ignored without it. Locally, `?scenario=server-error` in the app URL is forwarded to the server. See [`docs/learn/03-ports-adapters-and-fault-injection.md`](docs/learn/03-ports-adapters-and-fault-injection.md).
 - **A Java BFF behind the frontend.** `server/finance-bff` (Spring Boot, Java LTS, Maven) owns the web's contract and is the only thing the browser talks to. Inside it, hexagonal-light layers — `api` → `application` → `domain`, `infrastructure` implementing ports — and the domain is pure Java. ArchUnit enforces both rules in CI, and a provoked test proves each rule still fails on code that breaks it. See [`docs/learn/01-bff-and-layers.md`](docs/learn/01-bff-and-layers.md).
 - **One contract, generated.** The server publishes OpenAPI; [`contracts/finance/openapi.json`](contracts/finance/openapi.json) is committed and a server test fails if it drifts from the code; the TypeScript types in `libs/finance/data-access` are generated from it (`npm run contract:generate`) and CI fails if they are stale. Compile-time checks keep the generated currency, side, order-type and order-issue enums identical to the domain's.
 - **Same rules, two languages, one set of cases.** Money, currency conversion (100 GBp = 1 GBP), rounding, fees, order pricing, order validation and buying power exist in TypeScript (to inform) and in Java (to decide). Both run every case in [`contracts/finance/reference-cases.json`](contracts/finance/reference-cases.json): change a rule on one side only and CI fails. Java money is `BigDecimal`, never `double`. See [`docs/learn/02-contract-and-shared-rules.md`](docs/learn/02-contract-and-shared-rules.md).
@@ -58,7 +58,7 @@ npm start          # serves shell (4200), finance-shell (4201) and finance-banki
 # or both at once: npm run start:all
 ```
 
-All three dev servers proxy `/api/finance` to `finance-bff` (`proxy.conf.json`): `curl localhost:4200/api/finance/health`. `npm run stack:down` stops the stack.
+All three dev servers proxy `/api/finance` to `finance-bff` (`proxy.conf.json`): `curl localhost:4200/api/finance/health`. The local stack runs the server with its `faults` profile, so `http://localhost:4200/finance/banking?scenario=rejected:market-closed` (or `server-error`, `slow`, `empty`, `requires-consent`…) shows each failure path. `npm run stack:down` stops the stack.
 
 Open http://localhost:4200 and go to **Finance → Banking**. Each micro-frontend can also run alone: `npx ng serve finance-banking`.
 
@@ -78,7 +78,6 @@ projects/
 libs/
   finance/domain/       money, orders, buying power (pure TypeScript + tests)
   finance/data-access/  API client for /api/finance; contract types generated from OpenAPI
-  finance/mock-api/     in-browser mock of that API with named scenarios
   shared/ui/          remote loading, error card, design tokens
 contracts/finance/     OpenAPI contract (from the server) and shared reference cases (both domains run them)
 server/
@@ -97,8 +96,9 @@ specs/                one spec per feature, written before the code
 
 - [x] Three-level federation: shell → finance-shell → finance-banking, with fail-soft loading
 - [x] Finance domain: money, currency conversion, order validation, buying-power warning
-- [x] Mock API with named scenarios (accepted, consent, four rejections, server error, network error, slow, empty) — try `?scenario=server-error`
+- [x] ~~Mock API in the browser~~ → replaced by the real server; failure scenarios are provoked on the server (`faults` profile) — try `?scenario=server-error` locally
 - [x] Server skeleton: Java BFF with layered architecture, Problem Details, local stack with PostgreSQL and Keycloak, dev proxy
+- [x] The bank moves to the server: PostgreSQL, simulated core bank behind a port, fault injection on the server; mock API removed
 - [x] One contract (OpenAPI → generated TypeScript) and shared reference cases run by both domains
 - [ ] Banking: review step with server validation, consent, confirmation, order list (modify / cancel)
 - [ ] Playwright E2E per acceptance criterion; CI preview deploys with a public URL

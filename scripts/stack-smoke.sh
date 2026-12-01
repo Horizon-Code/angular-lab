@@ -18,4 +18,14 @@ body=$(curl -fsS http://localhost:4200/api/finance/health)
 echo "GET http://localhost:4200/api/finance/health -> $body"
 echo "$body" | grep -q '"status":"UP"'
 echo "$body" | grep -q '"service":"finance-bff"'
+# The ticket's data comes from PostgreSQL through the BFF, through the dev proxy.
+instruments=$(curl -fsS http://localhost:4200/api/finance/instruments)
+echo "GET /api/finance/instruments -> $instruments"
+echo "$instruments" | grep -q '"symbol":"VWCE"'
+
+# The local stack runs with the 'faults' profile: a scenario header provokes a failure on the server.
+status=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Lab-Scenario: server-error' http://localhost:4200/api/finance/rates)
+echo "GET /api/finance/rates with X-Lab-Scenario: server-error -> $status"
+[ "$status" = "500" ]
+
 echo "Stack smoke: OK"

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CASH_ACCOUNT, INSTRUMENTS, RATES } from '@lab/finance-mock-api';
+import { CASH_ACCOUNT, INSTRUMENTS, RATES } from '../testing/finance-fixtures';
 import { OrderTicket } from './order-ticket';
 
 async function render() {
