@@ -2,17 +2,21 @@ package dev.horizoncode.financebff.application;
 
 import java.util.Optional;
 
-/** Port: where previews and the orders placed from them are kept. */
+/** Port: stored previews and the orders placed from them. Always scoped to the owning client. */
 public interface PreviewStorePort {
 
-  StoredPreview save(PreviewOrder.Command command);
+  StoredPreview save(String clientId, PreviewOrder.Command command);
 
-  Optional<StoredPreview> find(String previewId);
+  /** Empty when the preview does not exist <em>or belongs to another client</em>. */
+  Optional<StoredPreview> find(String clientId, String previewId);
 
   /**
-   * Places the order for a preview at most once: the same preview always returns the same order id.
+   * Records the order for a preview at most once. A second call for the same preview returns the
+   * order recorded first, whatever {@code status} it is given.
    */
-  String placeOnce(String previewId);
+  PlacedOrder recordOnce(StoredPreview preview, PlaceOrder.Status status);
 
-  record StoredPreview(String id, PreviewOrder.Command command) {}
+  record StoredPreview(String id, String clientId, PreviewOrder.Command command) {}
+
+  record PlacedOrder(String orderId, PlaceOrder.Status status) {}
 }

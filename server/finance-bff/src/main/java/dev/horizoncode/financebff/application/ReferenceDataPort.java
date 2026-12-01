@@ -6,17 +6,17 @@ import dev.horizoncode.financebff.domain.money.RateTable;
 import java.util.List;
 import java.util.Optional;
 
-/** Port: instruments, the client's cash account and exchange rates. */
+/** Port: instruments (with what the client can sell), cash accounts and exchange rates. */
 public interface ReferenceDataPort {
 
-  List<Instrument> instruments();
+  List<Instrument> instruments(String clientId);
 
-  Optional<Instrument> instrument(String symbol);
+  Optional<Instrument> instrument(String clientId, String symbol);
 
-  Optional<CashAccount> cashAccount(String id);
+  Optional<CashAccount> cashAccount(String clientId, String cashAccountId);
 
-  /** The client's default cash account. */
-  CashAccount defaultCashAccount();
+  /** Empty for a client who has no default cash account yet. */
+  Optional<CashAccount> defaultCashAccount(String clientId);
 
   RateTable rates();
 }

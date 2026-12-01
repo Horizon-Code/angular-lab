@@ -15,7 +15,7 @@ _Phase 2 of the server. Versions checked on 2026-12-01: springdoc-openapi 3.1.1,
 | Decimal values as strings in the cases | **Exact decimals** | `"2.675"` is exact; a JSON number goes through binary floating point. The case "a fee binary floats get wrong without care" exists to catch that | Numbers — simpler, hides exactly the bugs these cases are for |
 | `Money(BigDecimal, Currency)` in Java | **Money as an exact decimal + currency** | `0.1 + 0.2 != 0.3` in `double`. `BigDecimal` with explicit `RoundingMode.HALF_UP` and a currency type that knows GBp ≠ GBP | Long in minor units (cents) — fast and exact, awkward with pence-quoted instruments and FX |
 | Price issues → `rejected: invalid-price`; quantity issues → 400 | **Business rejection vs malformed request** | A rejection is an outcome the UI explains; a 400 means the client sent something it should have blocked itself | Everything as 400 — the UI can't tell "your order was refused" from "the app has a bug" |
-| In-memory adapters behind `ReferenceDataPort` / `PreviewStorePort` | **Ports let you go step by step** | The contract is complete now; phase 3 swaps the adapters for PostgreSQL without touching use cases or controllers | Build persistence first — the contract would wait for the database |
+| In-memory adapters behind `ReferenceDataPort` / `PreviewStorePort` (phase 2 only) | **Ports let you go step by step** | The contract was complete before the database existed; phase 3 swapped the adapters for PostgreSQL without touching use cases or controllers | Build persistence first — the contract would wait for the database |
 
 ## Where it is in the code
 

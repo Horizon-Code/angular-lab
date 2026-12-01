@@ -17,7 +17,7 @@ As a client placing a buy or sell order, I see what the bank will actually do wi
 | Review step | The screen that shows the preview and asks for confirmation. |
 | KID | Key Information Document: a short product document the client must accept before buying certain products (e.g. some ETFs). |
 | Buying power | Cash available to buy in the cash account's currency, after pending orders. |
-| Scenario | A named behaviour of the mock API (e.g. `rejected:market-closed`) used in development and tests instead of a real backend. |
+| Scenario | A named failure the server can be asked to produce (e.g. `rejected:market-closed`) with its `faults` profile, for tests and demos. (Until 1 Dec 2026 this was a mock API in the browser.) |
 
 ## Business rules
 
@@ -32,9 +32,9 @@ As a client placing a buy or sell order, I see what the bank will actually do wi
 | BR-7 | A server or network error is shown as an error with retry, never as an empty list or a silent no-op (domain rule 6). Retrying a confirmation must not place the order twice: the confirmation carries the preview's id. | — |
 | BR-8 | After confirmation the client sees the order reference and status. | Backend decides |
 
-## API contract (mock first)
+## API contract
 
-All endpoints live under `/api/finance`. The mock API implements them in the browser so the lab runs and deploys without a backend; a real BFF can replace it without changing the components.
+All endpoints live under `/api/finance`, served by `finance-bff` (Java). The authoritative contract is the generated OpenAPI document `contracts/finance/openapi.json`; this table is the readable summary. (Slice 1 shipped with a mock API in the browser; phase 3 of the server replaced it.)
 
 | Method and path | Response |
 |---|---|
@@ -94,7 +94,7 @@ Delivered in two slices. Slice 1 is this PR; slice 2 is the week of 16 Nov.
 | ID | Task | Boundary | Covers |
 |---|---|---|---|
 | T-1 | Contract types and API client for the five endpoints | `libs/finance/data-access` | BR-1, contract |
-| T-2 | Mock API: interceptor implementing the contract and every scenario | `libs/finance/mock-api` | Scenarios |
+| T-2 | ~~Mock API in the browser~~ — superseded: scenarios are provoked on the server (`faults` profile) | `server/finance-bff` | Scenarios |
 | T-3 | Ticket loads instruments, cash account and rates from the API, with loading, error with retry and empty states | `projects/finance-banking` | AC-1 – AC-4 |
 | T-4 | Review step: preview, totals, FX rate, consent, rejections, errors | `projects/finance-banking`, `libs/finance/domain` if a rule appears | AC-5 – AC-10 (slice 2) |
 | T-5 | Confirmation with preview id and retry | `projects/finance-banking` | AC-11 – AC-12 (slice 2) |
@@ -103,7 +103,7 @@ Delivered in two slices. Slice 1 is this PR; slice 2 is the week of 16 Nov.
 
 - The order list (modify / cancel): next spec.
 - Real backend, authentication, real prices.
-- Playwright E2E: arrives with the CI preview (week of 30 Nov); until then acceptance criteria are covered by component tests against the mock API.
+- Playwright E2E: arrives with the CI preview (week of 30 Nov); until then acceptance criteria are covered by component tests that answer HTTP calls with Angular's `HttpTestingController`.
 
 ## Open questions
 

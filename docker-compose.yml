@@ -49,6 +49,12 @@ services:
     environment:
       PORT: "8080"
       MANAGEMENT_PORT: "8081"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/finance
+      DATABASE_USER: finance
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-finance-dev}
+      # Off by default. `npm run stack:demo` sets FINANCE_PROFILES=faults so ?scenario=… in the app
+      # provokes failures on the server (X-Lab-Scenario header). Never in production.
+      SPRING_PROFILES_ACTIVE: ${FINANCE_PROFILES:-}
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:

@@ -92,11 +92,14 @@ class FinanceController {
       description = "No such preview for this client.",
       content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDto.class)))
   PlaceOrderResponse place(@Valid @RequestBody PlaceOrderRequest request) {
-    PlaceOrder.Placed placed = placeOrder.execute(request.previewId());
-    return new PlaceOrderResponse.Accepted(
-        PlaceOrderResponse.AcceptedOutcome.accepted,
-        placed.orderId(),
-        PlaceOrderResponse.Status.valueOf(placed.status().name().toLowerCase(Locale.ROOT)));
+    return switch (placeOrder.execute(request.previewId())) {
+      case PlaceOrder.Placed placed ->
+          new PlaceOrderResponse.Accepted(
+              PlaceOrderResponse.AcceptedOutcome.accepted,
+              placed.orderId(),
+              PlaceOrderResponse.Status.valueOf(placed.status().name().toLowerCase(Locale.ROOT)));
+      case PlaceOrder.Rejected rejected -> RejectionDto.of(reason(rejected.reason()));
+    };
   }
 
   private static RejectionDto.Reason reason(RejectionReason reason) {

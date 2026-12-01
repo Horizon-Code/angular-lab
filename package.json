@@ -4,6 +4,7 @@
   "scripts": {
     "start": "concurrently -n shell,finance,banking -c green,blue,magenta \"ng serve shell\" \"ng serve finance-shell\" \"ng serve finance-banking\"",
     "stack:up": "docker compose up -d --build --wait",
+    "stack:demo": "FINANCE_PROFILES=faults docker compose up -d --build --wait",
     "stack:down": "docker compose down",
     "start:all": "npm run stack:up && npm start",
     "server:test": "cd server/finance-bff && ./mvnw -B verify",
