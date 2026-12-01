@@ -13,7 +13,7 @@ _Phase 3 of the server. Versions checked on 2026-12-01: PostgreSQL 18, Flyway an
 | `V1__finance_schema.sql`, `V2__demo_data.sql` (Flyway) | **Versioned migrations** | The schema changes with the code, in order, the same way on every environment | `ddl-auto` / hand-run scripts — fine for a throwaway prototype, dangerous with real data |
 | `NUMERIC(19, 2/6)` columns | **Exact decimals in the database** | Same reason as `BigDecimal`: money must not pass through floating point anywhere | `DOUBLE PRECISION` — never for money |
 | `CurrentClientPort` + every query `WHERE client_id = :client` | **Ownership on every read** | A preview id in the URL is not a permission: the server checks the owner. Tested: another client gets "not found" | Check ownership in the controller only — one forgotten endpoint leaks data |
-| `@IntegrationTest` + `TestcontainersConfiguration` (`@ServiceConnection`) | **Integration tests against the real database** | Same PostgreSQL as production, started by the tests; no in-memory H2 that behaves differently | H2 in PostgreSQL mode — faster, but `ON CONFLICT`, `GREATEST`, partial indexes… differ |
+| `@IntegrationTest` + `TestcontainersConfiguration` (`@ServiceConnection`) | **Integration tests against the real database** | Same PostgreSQL major version as docker-compose, started by the tests; no in-memory H2 that behaves differently | H2 in PostgreSQL mode — faster, but `ON CONFLICT`, `GREATEST`, partial indexes… differ |
 | `faults` profile: `FaultInjectionFilter` + decorators (`FaultInjectingCoreBanking`, `FaultInjectingReferenceData`) | **Fault injection as a separate, opt-in layer** | Failure paths must be provokable for tests and demos, but production code has zero `if (scenario)` branches: the profile adds a filter and two `@Primary` decorators | A mock API in the browser (what the lab had) — failures never touch the real server; or chaos tooling at the network layer — better for resilience testing of a whole system |
 | `FaultInjectionDisabledTest` | **Prove the dangerous switch is off** | The header must be ignored when the profile is off, which is the default and production | Trust configuration — until a demo flag ships to production |
 | `HttpTestingController` in component tests | **Tests own their HTTP answers** | Each test says exactly what the server answered (body, status, network error); nothing simulated ships in the product | A mock interceptor in the product — convenient, but it's product code that must never run in production |
@@ -30,7 +30,7 @@ _Phase 3 of the server. Versions checked on 2026-12-01: PostgreSQL 18, Flyway an
 ## See it work
 
 ```bash
-npm run start:all
+npm run stack:demo && npm start
 # open http://localhost:4200/finance/banking?scenario=server-error   → error card with Try again
 # open http://localhost:4200/finance/banking?scenario=empty          → "no instruments"
 curl -H 'X-Lab-Scenario: rejected:market-closed' -H 'Content-Type: application/json' \

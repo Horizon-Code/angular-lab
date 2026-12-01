@@ -1,6 +1,7 @@
 package dev.horizoncode.financebff.api;
 
 import dev.horizoncode.financebff.application.InvalidOrderException;
+import dev.horizoncode.financebff.application.NoCashAccountException;
 import dev.horizoncode.financebff.application.PreviewNotFoundException;
 import dev.horizoncode.financebff.application.UnknownCashAccountException;
 import dev.horizoncode.financebff.application.UnknownInstrumentException;
@@ -36,6 +37,13 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "The order draft is not valid.");
     problem.setTitle("Bad Request");
     problem.setProperty("issues", ex.issues().stream().map(OrderIssue::code).toList());
+    return problem;
+  }
+
+  @ExceptionHandler(NoCashAccountException.class)
+  ProblemDetail noCashAccount(NoCashAccountException ex) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    problem.setTitle("Not Found");
     return problem;
   }
 

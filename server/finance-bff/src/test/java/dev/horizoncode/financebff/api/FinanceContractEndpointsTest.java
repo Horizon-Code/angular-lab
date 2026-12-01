@@ -124,6 +124,14 @@ class FinanceContractEndpointsTest {
   }
 
   @Test
+  void a_method_outside_the_contract_is_a_problem_details_405() throws Exception {
+    // The old in-browser mock answered 404 here; a real server says 405 Method Not Allowed.
+    mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/finance/orders"))
+        .andExpect(status().isMethodNotAllowed())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
   void an_unknown_preview_is_a_404() throws Exception {
     mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content("{\"previewId\": \"pv_nope\"}"))
         .andExpect(status().isNotFound())

@@ -12,7 +12,6 @@ import java.util.HexFormat;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Previews and orders in PostgreSQL. Every query is scoped to the owning client. */
 @Repository
@@ -75,21 +74,25 @@ class JdbcPreviewStore implements PreviewStorePort {
 
   /**
    * {@code ON CONFLICT (preview_id) DO NOTHING}: two concurrent confirmations race on the unique
-   * constraint, one wins, and both read back the same row.
+   * constraint, one wins, and both read back the same row. Relies on PostgreSQL's default READ
+   * COMMITTED: the loser waits for the winner's commit and its next statement sees the row. (Under
+   * REPEATABLE READ the loser would get a serialization error instead.) Each statement autocommits.
    */
   @Override
-  @Transactional
   public PlacedOrder recordOnce(StoredPreview preview, PlaceOrder.Status status) {
     PreviewOrder.Command c = preview.command();
     jdbc.sql(
             """
-            INSERT INTO client_order (id, preview_id, client_id, symbol, side, order_type, quantity, limit_price, status, created_at)
-            VALUES ('ORD-' || LPAD(nextval('client_order_seq')::text, 6, '0'), :preview, :client, :symbol, :side, :type,
-                    :quantity, :price, :status, :now)
+            INSERT INTO client_order (id, preview_id, client_id, cash_account_id, symbol, side, order_type, quantity,
+                                      limit_price, status, created_at)
+            SELECT 'ORD-' || LPAD(n::text, GREATEST(6, LENGTH(n::text)), '0'), :preview, :client, :account, :symbol, :side,
+                   :type, :quantity, :price, :status, :now
+            FROM (SELECT nextval('client_order_seq') AS n) seq
             ON CONFLICT (preview_id) DO NOTHING
             """)
         .param("preview", preview.id())
         .param("client", preview.clientId())
+        .param("account", c.cashAccountId())
         .param("symbol", c.symbol())
         .param("side", c.side().name())
         .param("type", c.type().name())
@@ -98,8 +101,9 @@ class JdbcPreviewStore implements PreviewStorePort {
         .param("status", status.name())
         .param("now", Timestamp.from(clock.instant()))
         .update();
-    return jdbc.sql("SELECT id, status FROM client_order WHERE preview_id = :preview")
+    return jdbc.sql("SELECT id, status FROM client_order WHERE preview_id = :preview AND client_id = :client")
         .param("preview", preview.id())
+        .param("client", preview.clientId())
         .query((rs, row) -> new PlacedOrder(rs.getString("id"), PlaceOrder.Status.valueOf(rs.getString("status"))))
         .single();
   }

@@ -21,7 +21,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 /**
  * The scenarios the old in-browser mock API offered, now provoked on the real server with the
  * {@code faults} profile and the {@code X-Lab-Scenario} header. (A network error can't be produced
- * by a server; the frontend tests cover it with Angular's HTTP testing controller.)
+ * by a server; the frontend tests cover it with Angular's HTTP testing controller. The old mock's
+ * "404 for routes outside the contract" is a 405 on a real server: see FinanceContractEndpointsTest.)
  */
 @IntegrationTest
 @ActiveProfiles("faults")
@@ -84,6 +85,16 @@ class FaultInjectionTest {
   void consent_is_asked_only_in_the_requires_consent_scenario() throws Exception {
     mvc.perform(withScenario(preview(), "requires-consent")).andExpect(jsonPath("$.consentRequired").value(true));
     mvc.perform(withScenario(preview(), "accepted")).andExpect(jsonPath("$.consentRequired").value(false));
+  }
+
+  @Test
+  void server_error_also_fails_commands() throws Exception {
+    mvc.perform(withScenario(preview(), "server-error")).andExpect(status().isInternalServerError());
+  }
+
+  @Test
+  void without_the_header_the_profile_behaves_like_accepted() throws Exception {
+    mvc.perform(preview()).andExpect(jsonPath("$.outcome").value("ok"));
   }
 
   @Test

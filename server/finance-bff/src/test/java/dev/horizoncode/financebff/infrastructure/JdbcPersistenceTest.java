@@ -43,6 +43,18 @@ class JdbcPersistenceTest {
   }
 
   @Test
+  void order_ids_keep_growing_past_six_digits() {
+    jdbc.sql("SELECT setval('client_order_seq', 999999)").query(Long.class).single();
+    String orderId = previews.recordOnce(previews.save(CLIENT, command("VWCE", OrderSide.BUY, "1")), PlaceOrder.Status.OPEN).orderId();
+    assertThat(orderId).isEqualTo("ORD-1000000");
+  }
+
+  @Test
+  void a_client_without_a_cash_account_has_no_default() {
+    assertThat(referenceData.defaultCashAccount("brand-new-client")).isEmpty();
+  }
+
+  @Test
   void a_preview_is_invisible_to_another_client() {
     PreviewStorePort.StoredPreview stored = previews.save(CLIENT, command("VWCE", OrderSide.BUY, "1"));
 

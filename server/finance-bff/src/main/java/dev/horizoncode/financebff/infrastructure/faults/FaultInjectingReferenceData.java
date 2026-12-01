@@ -39,7 +39,7 @@ class FaultInjectingReferenceData implements ReferenceDataPort {
   }
 
   @Override
-  public CashAccount defaultCashAccount(String clientId) {
+  public Optional<CashAccount> defaultCashAccount(String clientId) {
     return delegate.defaultCashAccount(clientId);
   }
 

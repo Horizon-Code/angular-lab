@@ -62,11 +62,11 @@ public class JdbcReferenceData implements ReferenceDataPort {
   }
 
   @Override
-  public CashAccount defaultCashAccount(String clientId) {
+  public Optional<CashAccount> defaultCashAccount(String clientId) {
     return jdbc.sql("SELECT id, name, currency, available FROM cash_account WHERE client_id = :client AND is_default")
         .param("client", clientId)
         .query(this::cashAccount)
-        .single();
+        .optional();
   }
 
   @Override
@@ -74,7 +74,7 @@ public class JdbcReferenceData implements ReferenceDataPort {
     Map<String, BigDecimal> rates = new LinkedHashMap<>();
     jdbc.sql("SELECT base_currency, quote_currency, rate FROM fx_rate ORDER BY base_currency, quote_currency")
         .query(rs -> {
-          rates.put(rs.getString("base_currency") + "->" + rs.getString("quote_currency"), rs.getBigDecimal("rate").stripTrailingZeros());
+          rates.put(rs.getString("base_currency") + "->" + rs.getString("quote_currency"), plain(rs.getBigDecimal("rate")));
         });
     return RateTable.of(rates);
   }

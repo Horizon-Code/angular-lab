@@ -52,6 +52,7 @@ CREATE TABLE client_order (
     id                 VARCHAR(20)    PRIMARY KEY,
     preview_id         VARCHAR(40)    NOT NULL UNIQUE REFERENCES order_preview (id),
     client_id          VARCHAR(80)    NOT NULL,
+    cash_account_id    VARCHAR(40)    NOT NULL REFERENCES cash_account (id),
     symbol             VARCHAR(12)    NOT NULL REFERENCES instrument (symbol),
     side               VARCHAR(4)     NOT NULL,
     order_type         VARCHAR(6)     NOT NULL,

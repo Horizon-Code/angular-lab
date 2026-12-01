@@ -15,7 +15,8 @@ public interface ReferenceDataPort {
 
   Optional<CashAccount> cashAccount(String clientId, String cashAccountId);
 
-  CashAccount defaultCashAccount(String clientId);
+  /** Empty for a client who has no default cash account yet. */
+  Optional<CashAccount> defaultCashAccount(String clientId);
 
   RateTable rates();
 }

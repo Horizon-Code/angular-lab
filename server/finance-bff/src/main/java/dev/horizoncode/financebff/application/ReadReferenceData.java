@@ -23,7 +23,7 @@ public class ReadReferenceData {
   }
 
   public CashAccount cashAccount() {
-    return referenceData.defaultCashAccount(currentClient.clientId());
+    return referenceData.defaultCashAccount(currentClient.clientId()).orElseThrow(NoCashAccountException::new);
   }
 
   public RateTable rates() {
