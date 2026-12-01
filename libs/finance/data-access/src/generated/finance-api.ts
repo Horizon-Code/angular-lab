@@ -159,14 +159,32 @@ export interface components {
       /** @description Estimated total in the cash account's currency, fees included. */
       estimatedTotal: components['schemas']['Money'];
       fees: components['schemas']['Money'];
-      /** @description 1 unit of the trading currency in the cash account's currency, when they differ. */
+      /** @description 1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match. */
       fxRate?: number;
       /** @enum {string} */
       outcome: 'ok';
-      /** @description Opaque, single-use id of the stored preview. */
+      /** @description Opaque id of the stored preview. Confirming it twice returns the same order. */
       previewId: string;
     };
     PreviewResponse: components['schemas']['PreviewOk'] | components['schemas']['Rejection'];
+    /** @description RFC 9457 Problem Details, served as application/problem+json. */
+    Problem: {
+      detail?: string;
+      instance?: string;
+      /** @description Only for an invalid order draft: what is wrong with it. */
+      issues?: (
+        | 'quantity-not-positive'
+        | 'quantity-not-whole'
+        | 'price-required'
+        | 'price-not-positive'
+        | 'price-off-tick'
+        | 'position-exceeded'
+      )[];
+      /** Format: int32 */
+      status: number;
+      title: string;
+      type: string;
+    };
     /** @description A business rejection: not an error, an outcome with a reason. */
     Rejection: {
       /** @enum {string} */
@@ -256,13 +274,31 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
+      /** @description The order was placed, or the bank rejected it with a reason. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': components['schemas']['PlaceOrderResponse'];
+        };
+      };
+      /** @description Malformed request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such preview for this client. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };
@@ -280,13 +316,22 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
+      /** @description The bank's preview, or a business rejection with a reason. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': components['schemas']['PreviewResponse'];
+        };
+      };
+      /** @description Malformed draft: unknown instrument or cash account, or a quantity the client should have blocked (see issues). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };

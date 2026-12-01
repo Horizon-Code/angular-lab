@@ -1,4 +1,4 @@
-import type { Currency, OrderSide, OrderType, RateTable } from '@lab/finance-domain';
+import type { Currency, OrderIssue, OrderSide, OrderType, RateTable } from '@lab/finance-domain';
 import type { components, paths } from './generated/finance-api';
 
 /**
@@ -26,6 +26,8 @@ export type RejectionReason = Rejection['reason'];
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];
 export type PlaceOrderResponse = Schemas['PlaceOrderResponse'];
 export type HealthResponse = Schemas['HealthResponse'];
+/** Every error body (RFC 9457). `issues` only on an invalid order draft. */
+export type Problem = Schemas['Problem'];
 
 /** `GET /rates` answers `{ "USD->EUR": 0.92, ... }`; the domain's `RateTable` names the pairs. */
 export type { RateTable };
@@ -39,6 +41,7 @@ export type ContractChecks = [
   Assert<Same<Instrument['currency'], Currency>>,
   Assert<Same<OrderDraftRequest['side'], OrderSide>>,
   Assert<Same<OrderDraftRequest['type'], OrderType>>,
+  Assert<Same<NonNullable<Problem['issues']>[number], OrderIssue>>,
   // The rates the server sends can be used wherever the domain expects a RateTable.
   Assert<paths['/api/finance/rates']['get']['responses'][200]['content']['application/json'] extends RateTable ? true : false>,
 ];
