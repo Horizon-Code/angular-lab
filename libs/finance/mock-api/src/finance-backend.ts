@@ -1,5 +1,5 @@
 import type { CashAccount, Instrument, OrderDraftRequest, PlaceOrderResponse, PreviewResponse, RateTable, RejectionReason } from '@lab/finance-data-access';
-import { convert, money, orderFee, round2 } from '@lab/finance-domain';
+import { convert, type MajorCurrency, money, orderFee, round2 } from '@lab/finance-domain';
 import type { MockScenario } from './scenarios';
 
 /**
@@ -73,7 +73,8 @@ export class FinanceBackend {
     }
     const instrument = INSTRUMENTS.find((i) => i.symbol === draft.symbol)!;
 
-    const accountCurrency = CASH_ACCOUNT.available.currency;
+    // The server guarantees a major currency for cash accounts (the generated type can't express it).
+    const accountCurrency = CASH_ACCOUNT.available.currency as MajorCurrency;
     const unitPrice = draft.type === 'market' || draft.price === undefined ? instrument.price : draft.price;
     const value = convert(money(unitPrice * draft.quantity, instrument.currency), accountCurrency, RATES);
     const fees = orderFee(value);

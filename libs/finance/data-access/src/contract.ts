@@ -1,64 +1,44 @@
-import type { Currency, MajorCurrency, Money, OrderSide, OrderType, RateTable } from '@lab/finance-domain';
+import type { Currency, OrderSide, OrderType, RateTable } from '@lab/finance-domain';
+import type { components, paths } from './generated/finance-api';
 
 /**
- * Contract of the finance API (`/api/finance`), see specs/banking-review.md.
- * The mock API implements it in the browser; a real BFF can replace it
- * without touching the components.
+ * Contract of the finance API (`/api/finance`). The types are GENERATED from
+ * the OpenAPI document the server publishes (contracts/finance/openapi.json),
+ * never written by hand:
+ *
+ *   server code ──(OpenApiContractTest)──▶ openapi.json ──(npm run contract:generate)──▶ generated/finance-api.ts
+ *
+ * CI fails if either arrow is out of date. This file only gives the generated
+ * schemas friendly names and checks they still agree with the domain types.
  */
 export const FINANCE_API = '/api/finance';
 
-export interface Instrument {
-  readonly symbol: string;
-  readonly name: string;
-  /** Last price in the trading currency. */
-  readonly price: number;
-  readonly currency: Currency;
-  readonly tickSize: number;
-  /** Quantity the client holds and can sell (held minus open sell orders). */
-  readonly held: number;
-}
+type Schemas = components['schemas'];
 
-export interface CashAccount {
-  readonly id: string;
-  readonly name: string;
-  readonly available: Money & { readonly currency: MajorCurrency };
-}
+export type Money = Schemas['Money'];
+export type Instrument = Schemas['Instrument'];
+export type CashAccount = Schemas['CashAccount'];
+export type OrderDraftRequest = Schemas['OrderDraftRequest'];
+export type PreviewResponse = Schemas['PreviewResponse'];
+export type PreviewOk = Schemas['PreviewOk'];
+export type Rejection = Schemas['Rejection'];
+export type RejectionReason = Rejection['reason'];
+export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];
+export type PlaceOrderResponse = Schemas['PlaceOrderResponse'];
+export type HealthResponse = Schemas['HealthResponse'];
 
+/** `GET /rates` answers `{ "USD->EUR": 0.92, ... }`; the domain's `RateTable` names the pairs. */
 export type { RateTable };
 
-export interface OrderDraftRequest {
-  readonly symbol: string;
-  readonly side: OrderSide;
-  readonly type: OrderType;
-  readonly quantity: number;
-  readonly price?: number;
-  readonly cashAccountId: string;
-}
+// ── Compile-time checks: server enums and domain types must stay identical. ──
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
 
-export type RejectionReason = 'insufficient-funds' | 'market-closed' | 'invalid-price' | 'position-exceeded';
-
-export interface Rejection {
-  readonly outcome: 'rejected';
-  readonly reason: RejectionReason;
-}
-
-export type PreviewResponse =
-  | {
-      readonly outcome: 'ok';
-      readonly previewId: string;
-      /** Estimated total in the cash account's currency, fees included. */
-      readonly estimatedTotal: Money;
-      readonly fees: Money;
-      /** 1 unit of the trading currency in the cash account's currency, when they differ. */
-      readonly fxRate?: number;
-      readonly consentRequired: boolean;
-    }
-  | Rejection;
-
-export interface PlaceOrderRequest {
-  readonly previewId: string;
-}
-
-export type PlaceOrderResponse =
-  | { readonly outcome: 'accepted'; readonly orderId: string; readonly status: 'open' | 'executed' }
-  | Rejection;
+export type ContractChecks = [
+  Assert<Same<Money['currency'], Currency>>,
+  Assert<Same<Instrument['currency'], Currency>>,
+  Assert<Same<OrderDraftRequest['side'], OrderSide>>,
+  Assert<Same<OrderDraftRequest['type'], OrderType>>,
+  // The rates the server sends can be used wherever the domain expects a RateTable.
+  Assert<paths['/api/finance/rates']['get']['responses'][200]['content']['application/json'] extends RateTable ? true : false>,
+];

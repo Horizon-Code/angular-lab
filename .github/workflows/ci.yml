@@ -16,6 +16,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The TypeScript contract must be generated from the committed OpenAPI document.
+      - run: npm run contract:check
       - run: npm run lint:arch
       - run: npm test
       - run: npm run build
