@@ -11,6 +11,8 @@
     "test": "npm run test:domain && ng test shell --watch=false && ng test finance-banking --watch=false",
     "test:domain": "vitest run --config vitest.domain.config.ts",
     "lint:arch": "sheriff verify",
+    "contract:generate": "prettier --write contracts/finance/openapi.json && openapi-typescript contracts/finance/openapi.json -o libs/finance/data-access/src/generated/finance-api.ts && prettier --write libs/finance/data-access/src/generated/finance-api.ts",
+    "contract:check": "npm run contract:generate && git diff --exit-code -- contracts/finance libs/finance/data-access/src/generated",
     "ng": "ng"
   },
   "private": true,
@@ -35,8 +37,14 @@
     "@softarc/sheriff-core": "^0.20.0",
     "concurrently": "^9.2.5",
     "jsdom": "^30.0.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

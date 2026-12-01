@@ -1,0 +1,412 @@
+{
+  "components": {
+    "schemas": {
+      "CashAccount": {
+        "properties": {
+          "available": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Always in a major currency."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["available", "id", "name"],
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": ["service", "status", "version"],
+        "type": "object"
+      },
+      "Instrument": {
+        "properties": {
+          "currency": {
+            "enum": ["EUR", "USD", "GBP", "CHF", "GBp"],
+            "type": "string"
+          },
+          "held": {
+            "description": "Quantity the client holds and can sell (held minus open sell orders).",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "description": "Last price in the trading currency.",
+            "type": "number"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "tickSize": {
+            "type": "number"
+          }
+        },
+        "required": ["currency", "held", "name", "price", "symbol", "tickSize"],
+        "type": "object"
+      },
+      "Money": {
+        "description": "An amount in a currency. GBp (pence) is not GBP: 100 GBp = 1 GBP.",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "enum": ["EUR", "USD", "GBP", "CHF", "GBp"],
+            "type": "string"
+          }
+        },
+        "required": ["amount", "currency"],
+        "type": "object"
+      },
+      "OrderAccepted": {
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": ["accepted"],
+            "type": "string"
+          },
+          "status": {
+            "enum": ["open", "executed"],
+            "type": "string"
+          }
+        },
+        "required": ["orderId", "outcome", "status"],
+        "type": "object"
+      },
+      "OrderDraftRequest": {
+        "properties": {
+          "cashAccountId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "price": {
+            "description": "Required for limit and stop orders, in the instrument's quote currency.",
+            "type": "number"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "side": {
+            "enum": ["buy", "sell"],
+            "type": "string"
+          },
+          "symbol": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "enum": ["market", "limit", "stop"],
+            "type": "string"
+          }
+        },
+        "required": ["cashAccountId", "quantity", "side", "symbol", "type"],
+        "type": "object"
+      },
+      "PlaceOrderRequest": {
+        "properties": {
+          "previewId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["previewId"],
+        "type": "object"
+      },
+      "PlaceOrderResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OrderAccepted"
+          },
+          {
+            "$ref": "#/components/schemas/Rejection"
+          }
+        ]
+      },
+      "PreviewOk": {
+        "properties": {
+          "consentRequired": {
+            "type": "boolean"
+          },
+          "estimatedTotal": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Estimated total in the cash account's currency, fees included."
+          },
+          "fees": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "fxRate": {
+            "description": "1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match.",
+            "type": "number"
+          },
+          "outcome": {
+            "enum": ["ok"],
+            "type": "string"
+          },
+          "previewId": {
+            "description": "Opaque id of the stored preview. Confirming it twice returns the same order.",
+            "type": "string"
+          }
+        },
+        "required": ["consentRequired", "estimatedTotal", "fees", "outcome", "previewId"],
+        "type": "object"
+      },
+      "PreviewResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PreviewOk"
+          },
+          {
+            "$ref": "#/components/schemas/Rejection"
+          }
+        ]
+      },
+      "Problem": {
+        "description": "RFC 9457 Problem Details, served as application/problem+json.",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "issues": {
+            "description": "Only for an invalid order draft: what is wrong with it.",
+            "items": {
+              "enum": [
+                "quantity-not-positive",
+                "quantity-not-whole",
+                "price-required",
+                "price-not-positive",
+                "price-off-tick",
+                "position-exceeded"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": ["status", "title", "type"],
+        "type": "object"
+      },
+      "Rejection": {
+        "description": "A business rejection: not an error, an outcome with a reason.",
+        "properties": {
+          "outcome": {
+            "enum": ["rejected"],
+            "type": "string"
+          },
+          "reason": {
+            "enum": ["insufficient-funds", "market-closed", "invalid-price", "position-exceeded"],
+            "type": "string"
+          }
+        },
+        "required": ["outcome", "reason"],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Contract of /api/finance. Source of truth for the TypeScript types in libs/finance/data-access.",
+    "title": "finance-bff API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/finance/cash-account": {
+      "get": {
+        "operationId": "cashAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashAccount"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": ["health-controller"]
+      }
+    },
+    "/api/finance/instruments": {
+      "get": {
+        "operationId": "instruments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Instrument"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/orders": {
+      "post": {
+        "operationId": "place",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceOrderResponse"
+                }
+              }
+            },
+            "description": "The order was placed, or the bank rejected it with a reason."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Malformed request."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such preview for this client."
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/orders/preview": {
+      "post": {
+        "operationId": "preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewResponse"
+                }
+              }
+            },
+            "description": "The bank's preview, or a business rejection with a reason."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Malformed draft: unknown instrument or cash account, or a quantity the client should have blocked (see issues)."
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/rates": {
+      "get": {
+        "operationId": "rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

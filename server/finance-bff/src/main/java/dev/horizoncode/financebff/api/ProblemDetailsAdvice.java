@@ -1,5 +1,10 @@
 package dev.horizoncode.financebff.api;
 
+import dev.horizoncode.financebff.application.InvalidOrderException;
+import dev.horizoncode.financebff.application.PreviewNotFoundException;
+import dev.horizoncode.financebff.application.UnknownCashAccountException;
+import dev.horizoncode.financebff.application.UnknownInstrumentException;
+import dev.horizoncode.financebff.domain.order.OrderIssue;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,6 +22,29 @@ import org.slf4j.LoggerFactory;
 class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(ProblemDetailsAdvice.class);
+
+  @ExceptionHandler({UnknownInstrumentException.class, UnknownCashAccountException.class})
+  ProblemDetail unknownReference(RuntimeException ex) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    problem.setTitle("Bad Request");
+    return problem;
+  }
+
+  @ExceptionHandler(InvalidOrderException.class)
+  ProblemDetail invalidOrder(InvalidOrderException ex) {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "The order draft is not valid.");
+    problem.setTitle("Bad Request");
+    problem.setProperty("issues", ex.issues().stream().map(OrderIssue::code).toList());
+    return problem;
+  }
+
+  @ExceptionHandler(PreviewNotFoundException.class)
+  ProblemDetail previewNotFound(PreviewNotFoundException ex) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    problem.setTitle("Not Found");
+    return problem;
+  }
 
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception ex) {

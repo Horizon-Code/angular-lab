@@ -58,12 +58,33 @@ export function convert(value: Money, target: MajorCurrency, rates: RateTable): 
   throw new CurrencyConversionError(value.currency, target);
 }
 
-/** Rounds to 2 decimals using half-away-from-zero, as displayed to clients. */
+/**
+ * Rounds to 2 decimals using half-away-from-zero, as displayed to clients.
+ *
+ * Binary floating point leaves noise after `*` and `/` (7.5 * 1.17 ===
+ * 8.774999999999999, which naive rounding turns into 8.77 instead of 8.78).
+ * The value is first cut to 15 significant digits — the precision a double
+ * can actually represent — then shifted in its decimal string form. The
+ * shared reference cases pin this behaviour against the server's BigDecimal.
+ */
 export function round2(value: Money): Money {
-  // Shift the decimal point in the string representation to avoid binary
-  // floating-point artefacts (1.005 * 100 === 100.49999999999999).
-  const sign = Math.sign(value.amount);
-  const shifted = Math.round(Number(`${Math.abs(value.amount)}e2`));
-  const rounded = sign * Number(`${shifted}e-2`);
-  return money(rounded === 0 ? 0 : rounded, value.currency);
+  return money(roundTo(value.amount, 2), value.currency);
+}
+
+/** Half-away-from-zero rounding to `decimals`, immune to float noise (see `round2`). */
+export function roundTo(amount: number, decimals: number): number {
+  const sign = Math.sign(amount);
+  const cleaned = Number(Math.abs(amount).toPrecision(15)).toFixed(12);
+  const shifted = Math.round(Number(`${cleaned}e${decimals}`));
+  const rounded = sign * Number(`${shifted}e-${decimals}`);
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function isMinorCurrency(currency: Currency): currency is MinorCurrency {
+  return currency in MINOR_TO_MAJOR;
+}
+
+/** The major currency a currency is quoted in (GBP for GBp). */
+export function majorOf(currency: Currency): MajorCurrency {
+  return isMinorCurrency(currency) ? MINOR_TO_MAJOR[currency].major : currency;
 }

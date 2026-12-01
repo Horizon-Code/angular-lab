@@ -1,0 +1,606 @@
+{
+  "$comment": "Reference cases for the finance rules that exist on both sides. The TypeScript domain tests (libs/finance/domain) and the Java domain tests (server/finance-bff) both run every case. Change a rule on one side only and CI fails. Decimal values are strings on purpose: they are exact decimals, not binary floats.",
+  "round2": [
+    {
+      "name": "half away from zero, positive",
+      "amount": "1.005",
+      "expected": "1.01"
+    },
+    {
+      "name": "half away from zero, negative",
+      "amount": "-1.005",
+      "expected": "-1.01"
+    },
+    {
+      "name": "a value that binary floats round down",
+      "amount": "2.675",
+      "expected": "2.68"
+    },
+    {
+      "name": "below half a cent rounds to zero",
+      "amount": "0.004",
+      "expected": "0"
+    },
+    {
+      "name": "already two decimals",
+      "amount": "1953.62",
+      "expected": "1953.62"
+    },
+    {
+      "name": "whole number",
+      "amount": "10",
+      "expected": "10"
+    },
+    {
+      "name": "a tiny float leftover rounds to zero instead of failing",
+      "amount": "0.0000001",
+      "expected": "0"
+    }
+  ],
+  "convert": [
+    {
+      "name": "minor units: 250 GBp is 2.50 GBP",
+      "amount": "250",
+      "currency": "GBp",
+      "target": "GBP",
+      "rates": {},
+      "expected": "2.5"
+    },
+    {
+      "name": "same currency is unchanged",
+      "amount": "100",
+      "currency": "EUR",
+      "target": "EUR",
+      "rates": {},
+      "expected": "100"
+    },
+    {
+      "name": "direct rate",
+      "amount": "10",
+      "currency": "USD",
+      "target": "EUR",
+      "rates": {
+        "USD->EUR": "0.9"
+      },
+      "expected": "9"
+    },
+    {
+      "name": "inverse rate when only the opposite pair exists",
+      "amount": "9",
+      "currency": "EUR",
+      "target": "USD",
+      "rates": {
+        "USD->EUR": "0.9"
+      },
+      "expected": "10"
+    },
+    {
+      "name": "minor units then a rate: 5,000 GBp in EUR",
+      "amount": "5000",
+      "currency": "GBp",
+      "target": "EUR",
+      "rates": {
+        "GBP->EUR": "1.17"
+      },
+      "expected": "58.5"
+    },
+    {
+      "name": "pence through a rate: 750 GBp at 1.17 is 8.775, so 8.78 (floats say 8.77)",
+      "amount": "750",
+      "currency": "GBp",
+      "target": "EUR",
+      "rates": {
+        "GBP->EUR": "1.17"
+      },
+      "expected": "8.78"
+    },
+    {
+      "name": "order value of 10 ACME at 212.35 USD in EUR",
+      "amount": "2123.5",
+      "currency": "USD",
+      "target": "EUR",
+      "rates": {
+        "USD->EUR": "0.92"
+      },
+      "expected": "1953.62"
+    },
+    {
+      "name": "no rate fails loudly",
+      "amount": "1",
+      "currency": "CHF",
+      "target": "EUR",
+      "rates": {},
+      "error": "no-rate"
+    }
+  ],
+  "orderFee": [
+    {
+      "name": "0.1 % of the order value",
+      "value": "1953.62",
+      "currency": "EUR",
+      "expected": "1.95"
+    },
+    {
+      "name": "minimum fee for a small order",
+      "value": "128.4",
+      "currency": "EUR",
+      "expected": "1.5"
+    },
+    {
+      "name": "exactly at the minimum",
+      "value": "1500",
+      "currency": "EUR",
+      "expected": "1.5"
+    },
+    {
+      "name": "half a cent above the minimum rounds up",
+      "value": "1505",
+      "currency": "EUR",
+      "expected": "1.51"
+    },
+    {
+      "name": "a fee binary floats get wrong without care",
+      "value": "2675",
+      "currency": "EUR",
+      "expected": "2.68"
+    },
+    {
+      "name": "larger order",
+      "value": "10000",
+      "currency": "USD",
+      "expected": "10"
+    },
+    {
+      "name": "a fee is never charged in minor units",
+      "value": "1000",
+      "currency": "GBp",
+      "error": "minor-currency"
+    }
+  ],
+  "validateOrder": [
+    {
+      "name": "valid limit order",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "10",
+        "price": "12.5",
+        "tickSize": "0.05"
+      },
+      "expected": []
+    },
+    {
+      "name": "zero quantity",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "0",
+        "price": "12.5",
+        "tickSize": "0.05"
+      },
+      "expected": ["quantity-not-positive"]
+    },
+    {
+      "name": "negative quantity",
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "-1",
+        "tickSize": "0.05"
+      },
+      "expected": ["quantity-not-positive"]
+    },
+    {
+      "name": "fractional quantity",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "1.5",
+        "price": "12.5",
+        "tickSize": "0.05"
+      },
+      "expected": ["quantity-not-whole"]
+    },
+    {
+      "name": "limit without price",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "10",
+        "tickSize": "0.05"
+      },
+      "expected": ["price-required"]
+    },
+    {
+      "name": "stop without price",
+      "draft": {
+        "side": "sell",
+        "type": "stop",
+        "quantity": "1",
+        "tickSize": "0.05",
+        "availablePosition": "5"
+      },
+      "expected": ["price-required"]
+    },
+    {
+      "name": "zero price",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "10",
+        "price": "0",
+        "tickSize": "0.05"
+      },
+      "expected": ["price-not-positive"]
+    },
+    {
+      "name": "price off the tick grid",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "10",
+        "price": "12.52",
+        "tickSize": "0.05"
+      },
+      "expected": ["price-off-tick"]
+    },
+    {
+      "name": "price on a 0.05 grid",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "10",
+        "price": "12.55",
+        "tickSize": "0.05"
+      },
+      "expected": []
+    },
+    {
+      "name": "price in pence on a 0.5 grid",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "3",
+        "price": "1245.5",
+        "tickSize": "0.5"
+      },
+      "expected": []
+    },
+    {
+      "name": "price in pence off a 0.5 grid",
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "3",
+        "price": "1245.25",
+        "tickSize": "0.5"
+      },
+      "expected": ["price-off-tick"]
+    },
+    {
+      "name": "market order needs no price",
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "10",
+        "tickSize": "0.05"
+      },
+      "expected": []
+    },
+    {
+      "name": "sell above the available position",
+      "draft": {
+        "side": "sell",
+        "type": "limit",
+        "quantity": "10",
+        "price": "12.5",
+        "tickSize": "0.05",
+        "availablePosition": "5"
+      },
+      "expected": ["position-exceeded"]
+    },
+    {
+      "name": "sell exactly the available position",
+      "draft": {
+        "side": "sell",
+        "type": "market",
+        "quantity": "5",
+        "tickSize": "0.05",
+        "availablePosition": "5"
+      },
+      "expected": []
+    },
+    {
+      "name": "several issues at once",
+      "draft": {
+        "side": "sell",
+        "type": "limit",
+        "quantity": "1.5",
+        "price": "0",
+        "tickSize": "0.05",
+        "availablePosition": "1"
+      },
+      "expected": ["quantity-not-whole", "price-not-positive", "position-exceeded"]
+    }
+  ],
+  "buyingPower": [
+    {
+      "name": "the order fits",
+      "estimatedCost": {
+        "amount": "400",
+        "currency": "EUR"
+      },
+      "available": {
+        "amount": "1000",
+        "currency": "EUR"
+      },
+      "rates": {},
+      "expected": {
+        "kind": "enough",
+        "amount": "600"
+      }
+    },
+    {
+      "name": "exactly enough",
+      "estimatedCost": {
+        "amount": "1000",
+        "currency": "EUR"
+      },
+      "available": {
+        "amount": "1000",
+        "currency": "EUR"
+      },
+      "rates": {},
+      "expected": {
+        "kind": "enough",
+        "amount": "0"
+      }
+    },
+    {
+      "name": "exactly enough after a currency conversion",
+      "estimatedCost": {
+        "amount": "1000",
+        "currency": "USD"
+      },
+      "available": {
+        "amount": "920",
+        "currency": "EUR"
+      },
+      "rates": {
+        "USD->EUR": "0.92"
+      },
+      "expected": {
+        "kind": "enough",
+        "amount": "0"
+      }
+    },
+    {
+      "name": "5,000 GBp costs 50 GBP, not 5,000",
+      "estimatedCost": {
+        "amount": "5000",
+        "currency": "GBp"
+      },
+      "available": {
+        "amount": "100",
+        "currency": "GBP"
+      },
+      "rates": {},
+      "expected": {
+        "kind": "enough",
+        "amount": "50"
+      }
+    },
+    {
+      "name": "warning with the shortfall in the account currency",
+      "estimatedCost": {
+        "amount": "1200",
+        "currency": "USD"
+      },
+      "available": {
+        "amount": "1000",
+        "currency": "EUR"
+      },
+      "rates": {
+        "USD->EUR": "0.9"
+      },
+      "expected": {
+        "kind": "warning-insufficient",
+        "amount": "80"
+      }
+    }
+  ],
+  "priceOrder": [
+    {
+      "name": "buy at market in another currency: value, fee, total and the rate used",
+      "instrument": {
+        "price": "212.35",
+        "currency": "USD"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "10"
+      },
+      "accountCurrency": "EUR",
+      "rates": {
+        "USD->EUR": "0.92"
+      },
+      "expected": {
+        "value": "1953.62",
+        "fees": "1.95",
+        "estimatedTotal": "1955.57",
+        "fxRate": "0.92"
+      }
+    },
+    {
+      "name": "small order in the account currency: minimum fee, no rate",
+      "instrument": {
+        "price": "128.4",
+        "currency": "EUR"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "1"
+      },
+      "accountCurrency": "EUR",
+      "rates": {},
+      "expected": {
+        "value": "128.4",
+        "fees": "1.5",
+        "estimatedTotal": "129.9"
+      }
+    },
+    {
+      "name": "pence: 10 x 1,245 GBp is 124.50 GBP, then 145.67 EUR; the rate is per pound",
+      "instrument": {
+        "price": "1245",
+        "currency": "GBp"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "10"
+      },
+      "accountCurrency": "EUR",
+      "rates": {
+        "GBP->EUR": "1.17"
+      },
+      "expected": {
+        "value": "145.67",
+        "fees": "1.5",
+        "estimatedTotal": "147.17",
+        "fxRate": "1.17"
+      }
+    },
+    {
+      "name": "limit price in pence is used, not the last price",
+      "instrument": {
+        "price": "1245",
+        "currency": "GBp"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "3",
+        "price": "250"
+      },
+      "accountCurrency": "EUR",
+      "rates": {
+        "GBP->EUR": "1.17"
+      },
+      "expected": {
+        "value": "8.78",
+        "fees": "1.5",
+        "estimatedTotal": "10.28",
+        "fxRate": "1.17"
+      }
+    },
+    {
+      "name": "a sell receives the value minus the fee",
+      "instrument": {
+        "price": "128.4",
+        "currency": "EUR"
+      },
+      "draft": {
+        "side": "sell",
+        "type": "market",
+        "quantity": "12"
+      },
+      "accountCurrency": "EUR",
+      "rates": {},
+      "expected": {
+        "value": "1540.8",
+        "fees": "1.54",
+        "estimatedTotal": "1539.26"
+      }
+    },
+    {
+      "name": "limit price is used for the value",
+      "instrument": {
+        "price": "212.35",
+        "currency": "USD"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "limit",
+        "quantity": "10",
+        "price": "200"
+      },
+      "accountCurrency": "EUR",
+      "rates": {
+        "USD->EUR": "0.92"
+      },
+      "expected": {
+        "value": "1840",
+        "fees": "1.84",
+        "estimatedTotal": "1841.84",
+        "fxRate": "0.92"
+      }
+    },
+    {
+      "name": "stop price is used for the value",
+      "instrument": {
+        "price": "212.35",
+        "currency": "USD"
+      },
+      "draft": {
+        "side": "sell",
+        "type": "stop",
+        "quantity": "10",
+        "price": "190"
+      },
+      "accountCurrency": "EUR",
+      "rates": {
+        "USD->EUR": "0.92"
+      },
+      "expected": {
+        "value": "1748",
+        "fees": "1.75",
+        "estimatedTotal": "1746.25",
+        "fxRate": "0.92"
+      }
+    },
+    {
+      "name": "inverse rate, rounded to 6 decimals",
+      "instrument": {
+        "price": "128.4",
+        "currency": "EUR"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "1"
+      },
+      "accountCurrency": "USD",
+      "rates": {
+        "USD->EUR": "0.92"
+      },
+      "expected": {
+        "value": "139.57",
+        "fees": "1.5",
+        "estimatedTotal": "141.07",
+        "fxRate": "1.086957"
+      }
+    },
+    {
+      "name": "the fee is computed on the value the client sees (1505.00, not 1504.996)",
+      "instrument": {
+        "price": "1504.996",
+        "currency": "EUR"
+      },
+      "draft": {
+        "side": "buy",
+        "type": "market",
+        "quantity": "1"
+      },
+      "accountCurrency": "EUR",
+      "rates": {},
+      "expected": {
+        "value": "1505",
+        "fees": "1.51",
+        "estimatedTotal": "1506.51"
+      }
+    }
+  ]
+}
