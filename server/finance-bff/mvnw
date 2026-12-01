@@ -1,0 +1,30 @@
+#!/bin/sh
+# Minimal Maven wrapper: downloads the Maven version pinned in
+# .mvn/wrapper/maven-wrapper.properties once into ~/.m2/wrapper and runs it.
+# Same contract as the official "only-script" wrapper: ./mvnw <maven args>.
+set -eu
+
+BASEDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROPS="$BASEDIR/.mvn/wrapper/maven-wrapper.properties"
+URL=$(sed -n 's/^distributionUrl=//p' "$PROPS" | tr -d '\r')
+[ -n "$URL" ] || { echo "mvnw: distributionUrl missing in $PROPS" >&2; exit 1; }
+
+NAME=$(basename "$URL" -bin.tar.gz)
+HOME_DIR="${MAVEN_USER_HOME:-$HOME/.m2}/wrapper/dists/$NAME"
+MVN="$HOME_DIR/$NAME/bin/mvn"
+
+if [ ! -x "$MVN" ]; then
+  echo "mvnw: downloading $URL" >&2
+  mkdir -p "$HOME_DIR"
+  TMP=$(mktemp "$HOME_DIR/download.XXXXXX")
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$TMP" "$URL"
+  else
+    wget -q -O "$TMP" "$URL"
+  fi
+  tar -xzf "$TMP" -C "$HOME_DIR"
+  rm -f "$TMP"
+fi
+
+export MAVEN_PROJECTBASEDIR="$BASEDIR"
+exec "$MVN" "$@"

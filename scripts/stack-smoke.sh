@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Stack smoke test: the health endpoint answers through the Angular dev proxy on :4200,
+# i.e. browser origin -> shell dev server -> /api/finance proxy -> finance-bff container.
+# Assumes `docker compose up -d --wait` already ran.
+set -euo pipefail
+
+npx ng serve shell > /tmp/ng-serve-shell.log 2>&1 &
+NG_PID=$!
+trap 'kill $NG_PID 2>/dev/null || true' EXIT
+
+for _ in $(seq 1 90); do
+  curl -fs http://localhost:4200/ > /dev/null 2>&1 && break
+  sleep 2
+done
+
+body=$(curl -fsS http://localhost:4200/api/finance/health)
+echo "GET http://localhost:4200/api/finance/health -> $body"
+echo "$body" | grep -q '"status":"UP"'
+echo "$body" | grep -q '"service":"finance-bff"'
+echo "Stack smoke: OK"
