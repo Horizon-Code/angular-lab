@@ -1,5 +1,5 @@
 import type { CashAccount, Instrument, OrderDraftRequest, PlaceOrderResponse, PreviewResponse, RateTable, RejectionReason } from '@lab/finance-data-access';
-import { convert, money, round2 } from '@lab/finance-domain';
+import { convert, money, orderFee, round2 } from '@lab/finance-domain';
 import type { MockScenario } from './scenarios';
 
 /**
@@ -15,9 +15,6 @@ export const INSTRUMENTS: readonly Instrument[] = [
 export const RATES: RateTable = { 'USD->EUR': 0.92, 'GBP->EUR': 1.17 };
 export const CASH_ACCOUNT: CashAccount = { id: 'cash-eur-1', name: 'Everyday account (EUR)', available: { amount: 5000, currency: 'EUR' } };
 
-/** Fee schedule of the mock bank: 0.1 % of the order value, minimum 1.50 in the account currency. */
-const FEE_RATE = 0.001;
-const MIN_FEE = 1.5;
 
 export type MockResponse =
   | { readonly kind: 'ok'; readonly body: unknown; readonly delayMs: number }
@@ -79,7 +76,7 @@ export class FinanceBackend {
     const accountCurrency = CASH_ACCOUNT.available.currency;
     const unitPrice = draft.type === 'market' || draft.price === undefined ? instrument.price : draft.price;
     const value = convert(money(unitPrice * draft.quantity, instrument.currency), accountCurrency, RATES);
-    const fees = round2(money(Math.max(MIN_FEE, value.amount * FEE_RATE), accountCurrency));
+    const fees = orderFee(value);
     const sign = draft.side === 'buy' ? 1 : -1;
     const estimatedTotal = round2(money(value.amount + sign * fees.amount, accountCurrency));
     const fxRate = instrument.currency === accountCurrency ? undefined : convert(money(1, instrument.currency), accountCurrency, RATES).amount;
