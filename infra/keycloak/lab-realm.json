@@ -15,9 +15,9 @@
       "secret": "local-dev-only-not-a-secret",
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:4200/*", "http://localhost:4202/*", "http://localhost:8080/*"],
+      "redirectUris": ["http://localhost:4200/*", "http://localhost:4201/*", "http://localhost:4202/*"],
       "webOrigins": ["+"],
-      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4202/*" }
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4201/*##http://localhost:4202/*" }
     }
   ],
   "users": [

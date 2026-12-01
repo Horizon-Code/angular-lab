@@ -5,7 +5,7 @@ COPY mvnw pom.xml ./
 COPY .mvn .mvn
 RUN ./mvnw -B -q dependency:go-offline
 COPY src src
-# Tests already ran in the CI job that builds this image.
+# Tests run in the `server` CI job (and `npm run server:test`); the image build skips them.
 RUN ./mvnw -B -q -DskipTests package
 
 FROM eclipse-temurin:25-jre

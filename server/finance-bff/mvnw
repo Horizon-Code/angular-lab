@@ -19,11 +19,30 @@ if [ ! -x "$MVN" ]; then
   TMP=$(mktemp "$HOME_DIR/download.XXXXXX")
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL -o "$TMP" "$URL"
-  else
+  elif command -v wget >/dev/null 2>&1; then
     wget -q -O "$TMP" "$URL"
+  else
+    # No curl/wget (e.g. slim JDK images): download with Java itself, as the official wrapper does.
+    JAVA_CMD="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+    SRC_DIR=$(mktemp -d)
+    cat > "$SRC_DIR/Download.java" <<'JAVA'
+public class Download {
+  public static void main(String[] a) throws Exception {
+    try (var in = java.net.URI.create(a[0]).toURL().openStream()) {
+      java.nio.file.Files.copy(in, java.nio.file.Path.of(a[1]), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
+}
+JAVA
+    "$JAVA_CMD" "$SRC_DIR/Download.java" "$URL" "$TMP"
+    rm -rf "$SRC_DIR"
   fi
-  tar -xzf "$TMP" -C "$HOME_DIR"
-  rm -f "$TMP"
+  # Extract next to the target and move into place, so an interrupted run never leaves a half-unpacked Maven.
+  STAGE=$(mktemp -d "$HOME_DIR/extract.XXXXXX")
+  tar -xzf "$TMP" -C "$STAGE"
+  rm -rf "${HOME_DIR:?}/$NAME"
+  mv "$STAGE/$NAME" "$HOME_DIR/$NAME"
+  rm -rf "$STAGE" "$TMP"
 fi
 
 export MAVEN_PROJECTBASEDIR="$BASEDIR"

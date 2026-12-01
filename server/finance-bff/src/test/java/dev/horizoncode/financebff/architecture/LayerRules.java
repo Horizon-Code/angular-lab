@@ -4,7 +4,6 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
 import com.tngtech.archunit.lang.ArchRule;
-import java.util.List;
 
 /**
  * The layer rules of finance-bff, written once and parameterised by root package so the same
@@ -45,9 +44,5 @@ final class LayerRules {
         .should().onlyDependOnClassesThat()
         .resideInAnyPackage(root + ".domain..", "java..")
         .because("the domain holds business rules only; no Spring, Jakarta, HTTP or persistence");
-  }
-
-  static List<ArchRule> all(String root) {
-    return List.of(layers(root), pureDomain(root));
   }
 }

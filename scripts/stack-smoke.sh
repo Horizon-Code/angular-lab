@@ -12,6 +12,7 @@ for _ in $(seq 1 90); do
   curl -fs http://localhost:4200/ > /dev/null 2>&1 && break
   sleep 2
 done
+curl -fs http://localhost:4200/ > /dev/null || { echo "ng serve shell never came up:"; cat /tmp/ng-serve-shell.log; exit 1; }
 
 body=$(curl -fsS http://localhost:4200/api/finance/health)
 echo "GET http://localhost:4200/api/finance/health -> $body"

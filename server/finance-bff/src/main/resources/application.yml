@@ -2,9 +2,6 @@
 spring:
   application:
     name: finance-bff
-  mvc:
-    problemdetails:
-      enabled: true
   threads:
     virtual:
       enabled: true

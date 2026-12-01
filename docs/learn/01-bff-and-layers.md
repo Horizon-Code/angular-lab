@@ -1,6 +1,6 @@
 # 01 — The BFF and its layers
 
-_Phase 1 of the server. Versions checked on 2026-12-01: Java 25 (LTS), Spring Boot 4.2.0, Maven 3.9.16, ArchUnit 1.4.2, Keycloak 26.8.2, PostgreSQL 18._
+_Phase 1 of the server. Versions checked on 2026-12-01 on the official sites, and resolved by the CI build: Java 25 (LTS), Spring Boot 4.2.0, Maven 3.9.16, ArchUnit 1.4.2, Keycloak 26.8.2, PostgreSQL 18._
 
 ## Piece → concept → why it is here → alternative
 
@@ -11,7 +11,7 @@ _Phase 1 of the server. Versions checked on 2026-12-01: Java 25 (LTS), Spring Bo
 | `BuildInfoPort` + `SpringBuildInfoAdapter` | **Port**: an interface the application owns; **adapter**: the infrastructure class that implements it | Shows the direction of dependencies on the smallest possible example: the use case depends on an interface, never on Spring's `BuildProperties` | Inject the framework class directly — acceptable for glue code, but then the use case can't be tested or reused without Spring |
 | `LayerRules` + `LayerRulesTest` (ArchUnit) | **Architecture as an executable test** | Same idea as Sheriff in the frontend: a boundary that is only written in a wiki is broken by the third PR | Java modules (JPMS) or one Maven module per layer — stronger, but heavier to work with in a small service |
 | `LayerRulesProvokedTest` + `src/test/java/fixtures/archviolation` | **Provoked test**: run each rule against code that breaks it on purpose | A rule that never fails proves nothing; this catches a rule that was loosened until it stopped catching anything | Trust the rule (most teams do) — you find out it was too permissive in a code review, or never |
-| `ProblemDetailsAdvice` + `spring.mvc.problemdetails.enabled` | **RFC 9457 Problem Details** (`application/problem+json`) | One error shape for every error; the frontend shows a message without parsing ad-hoc bodies; 500s never leak stack traces or exception messages | A custom error envelope — only if a client already depends on one |
+| `ProblemDetailsAdvice` (extends `ResponseEntityExceptionHandler`) | **RFC 9457 Problem Details** (`application/problem+json`) | One error shape for every error raised in the MVC layer (filter-level errors go through `/error`; covered in phase 5); the frontend shows a message without parsing ad-hoc bodies; 500s never leak stack traces or exception messages | A custom error envelope — only if a client already depends on one |
 | `management.server.port: 8081` | **Probes on a separate port** | Liveness/readiness for Kubernetes (phase 9) without exposing actuator through the public ingress | Same port with path rules in the ingress — one less port, one more thing to get wrong |
 | `server.shutdown: graceful` | **Graceful shutdown (draining)** | During a deploy the pod finishes in-flight requests before it stops | Hard stop — requests in flight fail during every deploy |
 | `Dockerfile` (multi-stage, non-root, no config inside) | **Build once, deploy many** | The same image runs locally, in CI, in kind and in Azure; only env vars change | One image per environment — config drift and "works in staging" |

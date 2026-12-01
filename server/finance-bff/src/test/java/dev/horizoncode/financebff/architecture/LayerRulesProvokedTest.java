@@ -42,6 +42,7 @@ class LayerRulesProvokedTest {
   void layer_rule_catches_the_domain_calling_the_api() {
     EvaluationResult result = LayerRules.layers(FIXTURE).evaluate(broken);
 
+    assertThat(result.hasViolation()).isTrue();
     assertThat(result.getFailureReport().toString()).contains("DomainThatKnowsHttp");
   }
 }
