@@ -14,11 +14,11 @@ public sealed interface PreviewResponse permits PreviewResponse.Ok, RejectionDto
   @JsonInclude(JsonInclude.Include.NON_NULL)
   record Ok(
       @Schema(requiredMode = REQUIRED) OkOutcome outcome,
-      @Schema(requiredMode = REQUIRED, description = "Opaque, single-use id of the stored preview.") String previewId,
+      @Schema(requiredMode = REQUIRED, description = "Opaque id of the stored preview. Confirming it twice returns the same order.") String previewId,
       @Schema(requiredMode = REQUIRED, description = "Estimated total in the cash account's currency, fees included.")
           MoneyDto estimatedTotal,
       @Schema(requiredMode = REQUIRED) MoneyDto fees,
-      @Schema(description = "1 unit of the trading currency in the cash account's currency, when they differ.")
+      @Schema(description = "1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match.")
           BigDecimal fxRate,
       @Schema(requiredMode = REQUIRED) boolean consentRequired)
       implements PreviewResponse {}

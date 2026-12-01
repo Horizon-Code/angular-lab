@@ -6,6 +6,9 @@ import dev.horizoncode.financebff.application.ReadReferenceData;
 import dev.horizoncode.financebff.domain.order.OrderSide;
 import dev.horizoncode.financebff.domain.order.OrderType;
 import dev.horizoncode.financebff.domain.order.RejectionReason;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.util.List;
@@ -50,6 +53,11 @@ class FinanceController {
   }
 
   @PostMapping("/orders/preview")
+  @ApiResponse(responseCode = "200", description = "The bank's preview, or a business rejection with a reason.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "Malformed draft: unknown instrument or cash account, or a quantity the client should have blocked (see issues).",
+      content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDto.class)))
   PreviewResponse preview(@Valid @RequestBody OrderDraftRequest request) {
     PreviewOrder.Result result =
         previewOrder.execute(
@@ -74,6 +82,15 @@ class FinanceController {
   }
 
   @PostMapping("/orders")
+  @ApiResponse(responseCode = "200", description = "The order was placed, or the bank rejected it with a reason.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "Malformed request.",
+      content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDto.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "No such preview for this client.",
+      content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDto.class)))
   PlaceOrderResponse place(@Valid @RequestBody PlaceOrderRequest request) {
     PlaceOrder.Placed placed = placeOrder.execute(request.previewId());
     return new PlaceOrderResponse.Accepted(

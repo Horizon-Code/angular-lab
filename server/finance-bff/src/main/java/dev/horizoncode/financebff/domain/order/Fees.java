@@ -11,7 +11,11 @@ public final class Fees {
 
   private Fees() {}
 
+  /** Never in minor units: a 1.50 minimum in pence would be 0.015 GBP. */
   public static Money orderFee(Money value) {
+    if (value.currency().isMinor()) {
+      throw new IllegalArgumentException("Fees are charged in a major currency, not " + value.currency().code());
+    }
     BigDecimal proportional = value.amount().multiply(RATE);
     return Money.of(proportional.max(MINIMUM), value.currency()).round2();
   }

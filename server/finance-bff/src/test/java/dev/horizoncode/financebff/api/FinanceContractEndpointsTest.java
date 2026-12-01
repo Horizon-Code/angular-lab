@@ -109,6 +109,23 @@ class FinanceContractEndpointsTest {
   }
 
   @Test
+  void a_huge_number_is_refused_before_any_arithmetic() throws Exception {
+    // 12 characters that would otherwise ask BigDecimal for a billion-digit number
+    preview(draft("VWCE", "buy", "market", "1e999999999", null))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    preview(draft("VWCE", "buy", "limit", "1", "1e999999999")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void pence_are_priced_through_pounds_with_the_rate_per_pound() throws Exception {
+    // 3 × 250 GBp = 7.50 GBP × 1.17 = 8.775 → 8.78 EUR; minimum fee 1.50
+    preview(draft("BRIT", "buy", "limit", "3", "250"))
+        .andExpect(jsonPath("$.estimatedTotal.amount").value(10.28))
+        .andExpect(jsonPath("$.fxRate").value(1.17));
+  }
+
+  @Test
   void an_unknown_preview_is_a_404() throws Exception {
     mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content("{\"previewId\": \"pv_nope\"}"))
         .andExpect(status().isNotFound())

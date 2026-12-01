@@ -11,6 +11,7 @@ import dev.horizoncode.financebff.domain.order.BuyingPower;
 import dev.horizoncode.financebff.domain.order.Fees;
 import dev.horizoncode.financebff.domain.order.OrderDraft;
 import dev.horizoncode.financebff.domain.order.OrderIssue;
+import dev.horizoncode.financebff.domain.order.OrderPricing;
 import dev.horizoncode.financebff.domain.order.OrderSide;
 import dev.horizoncode.financebff.domain.order.OrderType;
 import dev.horizoncode.financebff.domain.order.OrderValidation;
@@ -67,6 +68,10 @@ class ReferenceCasesTest {
     return section("orderFee");
   }
 
+  static Stream<Named<JsonNode>> priceOrder() {
+    return section("priceOrder");
+  }
+
   static Stream<Named<JsonNode>> validateOrder() {
     return section("validateOrder");
   }
@@ -102,8 +107,44 @@ class ReferenceCasesTest {
   @ParameterizedTest
   @MethodSource
   void orderFee(JsonNode c) {
-    Money fee = Fees.orderFee(Money.of(c.get("value").asString(), currency(c.get("currency"))));
-    assertSameNumber(fee.amount(), c.get("expected").asString());
+    Money value = Money.of(c.get("value").asString(), currency(c.get("currency")));
+    if (c.has("error")) {
+      assertThatThrownBy(() -> Fees.orderFee(value)).isInstanceOf(IllegalArgumentException.class);
+      return;
+    }
+    assertSameNumber(Fees.orderFee(value).amount(), c.get("expected").asString());
+  }
+
+  @ParameterizedTest
+  @MethodSource
+  void priceOrder(JsonNode c) {
+    JsonNode i = c.get("instrument");
+    JsonNode d = c.get("draft");
+    OrderDraft draft =
+        new OrderDraft(
+            OrderSide.valueOf(d.get("side").asString().toUpperCase(Locale.ROOT)),
+            OrderType.valueOf(d.get("type").asString().toUpperCase(Locale.ROOT)),
+            decimal(d, "quantity"),
+            decimal(d, "price"),
+            new BigDecimal("0.000001"),
+            null);
+    OrderPricing.Priced priced =
+        OrderPricing.price(
+            new BigDecimal(i.get("price").asString()),
+            currency(i.get("currency")),
+            draft,
+            currency(c.get("accountCurrency")),
+            rates(c.get("rates")));
+
+    JsonNode e = c.get("expected");
+    assertSameNumber(priced.value().amount(), e.get("value").asString());
+    assertSameNumber(priced.fees().amount(), e.get("fees").asString());
+    assertSameNumber(priced.estimatedTotal().amount(), e.get("estimatedTotal").asString());
+    if (e.has("fxRate")) {
+      assertSameNumber(priced.fxRate(), e.get("fxRate").asString());
+    } else {
+      assertThat(priced.fxRate()).isNull();
+    }
   }
 
   @ParameterizedTest

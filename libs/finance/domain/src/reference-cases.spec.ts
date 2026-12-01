@@ -9,6 +9,7 @@ import {
   money,
   type OrderDraft,
   orderFee,
+  priceOrder,
   RateTable,
   round2,
 } from './index';
@@ -23,7 +24,15 @@ const cases = JSON.parse(readFileSync('contracts/finance/reference-cases.json', 
 interface ReferenceCases {
   round2: { name: string; amount: string; expected: string }[];
   convert: { name: string; amount: string; currency: Currency; target: MajorCurrency; rates: Record<string, string>; expected?: string; error?: 'no-rate' }[];
-  orderFee: { name: string; value: string; currency: Currency; expected: string }[];
+  orderFee: { name: string; value: string; currency: Currency; expected?: string; error?: 'minor-currency' }[];
+  priceOrder: {
+    name: string;
+    instrument: { price: string; currency: Currency };
+    draft: Record<string, string>;
+    accountCurrency: MajorCurrency;
+    rates: Record<string, string>;
+    expected: { value: string; fees: string; estimatedTotal: string; fxRate?: string };
+  }[];
   validateOrder: { name: string; draft: Record<string, string>; expected: string[] }[];
   buyingPower: {
     name: string;
@@ -55,8 +64,13 @@ describe('shared reference cases — convert', () => {
 });
 
 describe('shared reference cases — orderFee', () => {
-  it.each(cases.orderFee)('$name', ({ value, currency, expected }) => {
-    expect(orderFee(money(Number(value), currency))).toEqual(money(Number(expected), currency));
+  it.each(cases.orderFee)('$name', ({ value, currency, expected, error }) => {
+    const run = () => orderFee(money(Number(value), currency));
+    if (error === 'minor-currency') {
+      expect(run).toThrow(RangeError);
+    } else {
+      expect(run()).toEqual(money(Number(expected), currency));
+    }
   });
 });
 
@@ -84,5 +98,25 @@ describe('shared reference cases — buyingPower', () => {
     const amount = result.kind === 'enough' ? result.remaining : result.shortfall;
     expect(result.kind).toBe(c.expected.kind);
     expect(amount.amount).toBe(Number(c.expected.amount));
+  });
+});
+
+describe('shared reference cases — priceOrder', () => {
+  it.each(cases.priceOrder)('$name', (c) => {
+    const priced = priceOrder({
+      instrument: { price: Number(c.instrument.price), currency: c.instrument.currency },
+      draft: {
+        side: c.draft['side'] as OrderDraft['side'],
+        type: c.draft['type'] as OrderDraft['type'],
+        quantity: Number(c.draft['quantity']),
+        price: opt(c.draft['price']),
+      },
+      accountCurrency: c.accountCurrency,
+      rates: rates(c.rates),
+    });
+    expect(priced.value).toEqual(money(Number(c.expected.value), c.accountCurrency));
+    expect(priced.fees).toEqual(money(Number(c.expected.fees), c.accountCurrency));
+    expect(priced.estimatedTotal).toEqual(money(Number(c.expected.estimatedTotal), c.accountCurrency));
+    expect(priced.fxRate).toBe(opt(c.expected.fxRate));
   });
 });

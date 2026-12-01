@@ -2,3 +2,4 @@ export * from './money';
 export * from './buying-power';
 export * from './order';
 export * from './fees';
+export * from './pricing';
