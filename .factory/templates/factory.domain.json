@@ -1,0 +1,7 @@
+{
+  "$comment": "Domain purity (angular-agent-factory, universal rule 2). domainPaths: globs of the files that hold business rules only. allowedImports: the closed, approved list of npm packages and workspace aliases the domain may import (e.g. a decimal library for money); '*' is a wildcard. Angular, RxJS, NgRx, browser APIs and any package not listed are lint errors. Agents cannot edit this file; a person adds to the list.",
+  "domainPaths": [
+    "libs/*/domain/src/**/*.{ts,mts,cts,tsx}"
+  ],
+  "allowedImports": []
+}

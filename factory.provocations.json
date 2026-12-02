@@ -1,0 +1,121 @@
+{
+  "$comment": "Provoked violations of the lab (angular-agent-factory v0.2 format). Each one breaks one rule in a temporary copy of the workspace and requires the sensor to fail for that reason; before that, every sensor must pass on the untouched code. Run: npm run lint:provoke (CI does).",
+  "provocations": [
+    {
+      "id": "industry-shell-imports-product-app",
+      "universal": "app-imports-app",
+      "rule": "An app never imports another app",
+      "origin": "factory · universal 1 (Mezzalira, Steyer) · spike 2026-11, provocation 1",
+      "file": "projects/finance-shell/src/app/remote.routes.ts",
+      "append": "import { TicketPage } from '../../../finance-banking/src/app/ticket-page';\nexport const provoked = TicketPage;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/finance-shell/src/app/remote\\.routes\\.ts[\\s\\S]*from tag app to tags [^\\n]*\\bapp\\b"
+    },
+    {
+      "id": "domain-imports-shared-ui",
+      "universal": "domain-is-pure",
+      "rule": "The domain depends only on domain code",
+      "origin": "factory · universal 2 · spike 2026-11, provocation 2",
+      "file": "libs/finance/domain/src/money.ts",
+      "append": "import { RemoteError } from '@lab/shared-ui';\nexport const provoked = RemoteError;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "libs/finance/domain/src/money\\.ts[\\s\\S]*from tag type:domain"
+    },
+    {
+      "id": "root-shell-imports-finance-domain",
+      "rule": "The root shell is industry-agnostic: no industry code",
+      "origin": "lab table (design session 21–22 Nov) · spike 2026-11, provocation 3",
+      "file": "projects/shell/src/app/app.routes.ts",
+      "append": "import { orderFee } from '@lab/finance-domain';\nexport const provoked = orderFee;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/shell/src/app/app\\.routes\\.ts[\\s\\S]*from tag (level:1|area:shared)"
+    },
+    {
+      "id": "shared-ui-imports-finance-domain",
+      "rule": "Shared code never sees an industry's code (industry isolation)",
+      "origin": "lab table · spike 2026-11, provocation 4 (the rule that was too permissive until a provoked test caught it)",
+      "file": "libs/shared/ui/src/remote-error.ts",
+      "append": "import { orderFee } from '@lab/finance-domain';\nexport const provoked = orderFee;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "libs/shared/ui/src/remote-error\\.ts[\\s\\S]*from tag area:shared to tags [^\\n]*area:finance"
+    },
+    {
+      "id": "industry-shell-imports-product-api-client",
+      "rule": "A product's API client is only for that product",
+      "origin": "lab table (design session 21–22 Nov)",
+      "file": "projects/finance-shell/src/app/remote.routes.ts",
+      "append": "import { FINANCE_API } from '@lab/finance-data-access';\nexport const provoked = FINANCE_API;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/finance-shell/src/app/remote\\.routes\\.ts[\\s\\S]*from tag level:2 to tags [^\\n]*type:data-access"
+    },
+    {
+      "id": "api-client-imports-shared-ui",
+      "rule": "The API client depends only on the domain",
+      "origin": "lab table (data-access speaks the domain's language)",
+      "file": "libs/finance/data-access/src/finance-api.ts",
+      "append": "import { RemoteError } from '@lab/shared-ui';\nexport const provoked = RemoteError;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "libs/finance/data-access/src/finance-api\\.ts[\\s\\S]*from tag type:data-access"
+    },
+    {
+      "id": "test-fixtures-in-production",
+      "universal": "test-support-not-in-prod",
+      "rule": "Test support never reaches production code",
+      "origin": "factory · universal 3",
+      "file": "projects/finance-banking/src/app/ticket-page.ts",
+      "append": "import { INSTRUMENTS } from '../testing/finance-fixtures';\nexport const provoked = INSTRUMENTS;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "ticket-page\\.ts[\\s\\S]*from tag runtime:prod to tags [^\\n]*runtime:test"
+    },
+    {
+      "id": "domain-imports-angular",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain does not import Angular, RxJS or NgRx",
+      "origin": "factory · universal 2",
+      "file": "libs/finance/domain/src/fees.ts",
+      "append": "import { signal } from '@angular/core';\nexport const provoked = signal(0);",
+      "sensor": "npm run --silent lint",
+      "expect": "fees\\.ts[\\s\\S]*'@angular/core' is a framework import"
+    },
+    {
+      "id": "domain-uses-local-storage",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain does not use browser APIs",
+      "origin": "factory · universal 2",
+      "file": "libs/finance/domain/src/order.ts",
+      "append": "export const provoked = localStorage.getItem('draft');",
+      "sensor": "npm run --silent lint",
+      "expect": "order\\.ts[\\s\\S]*'localStorage' is a browser API"
+    },
+    {
+      "id": "domain-imports-unapproved-package",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain imports only approved packages",
+      "origin": "factory · universal 2",
+      "file": "libs/finance/domain/src/money.ts",
+      "append": "import { round } from 'lodash-es';\nexport const provoked = round;",
+      "sensor": "npm run --silent lint",
+      "expect": "money\\.ts[\\s\\S]*'lodash-es' is not on the domain's approved list"
+    },
+    {
+      "id": "domain-hides-global-with-declare",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain cannot hide a browser global behind an ambient declaration",
+      "origin": "factory · universal 2",
+      "file": "libs/finance/domain/src/order.ts",
+      "append": "declare namespace localStorage { const getItem: (k: string) => string }\nexport const provoked = localStorage.getItem('draft');",
+      "sensor": "npm run --silent lint",
+      "expect": "order\\.ts[\\s\\S]*Ambient declarations are not allowed"
+    },
+    {
+      "id": "domain-imports-a-spec",
+      "universal": "domain-has-no-framework",
+      "rule": "Domain code never imports a test file (specs are not linted for purity)",
+      "origin": "lab · review of the factory v0.2 adoption",
+      "file": "libs/finance/domain/src/fees.ts",
+      "append": "import { provokedSpec } from './domain.spec';\nexport const provoked = provokedSpec;",
+      "sensor": "npm run --silent lint",
+      "expect": "fees\\.ts[\\s\\S]*Domain code must not import a test file"
+    }
+  ]
+}

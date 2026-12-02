@@ -1,0 +1,29 @@
+{
+  "$comment": "Checks the factory stop hook runs when an agent says it is done. Direct commands (not npm scripts) so an agent can't switch one off by editing package.json. The project owns this list; agents cannot edit it.",
+  "checks": [
+    {
+      "name": "Lint (domain purity)",
+      "command": "npx --no -- eslint ."
+    },
+    {
+      "name": "Architecture (Sheriff)",
+      "command": "npx --no -- sheriff verify"
+    },
+    {
+      "name": "Tests (domain + shared reference cases)",
+      "command": "npx --no -- vitest run --config vitest.domain.config.ts"
+    }
+  ],
+  "sensorLog": "docs/sensor-log.md",
+  "protectedPaths": [
+    "sheriff.config.ts",
+    "eslint.config.mjs",
+    "factory.domain.json",
+    "factory.provocations.json",
+    "factory.checks.json",
+    "vitest.domain.config.ts",
+    "contracts/finance/reference-cases.json",
+    ".github/"
+  ],
+  "timeoutSeconds": 300
+}
