@@ -12,6 +12,10 @@ import { SheriffConfig } from '@softarc/sheriff-core';
  *   type:ui | type:util | type:contracts | type:platform | type:security | type:domain | type:data-access | type:testing
  *   runtime:prod | runtime:test   ships to users · test support (fixtures, fakes)
  *
+ * Limits: Sheriff only checks code reachable from an entry point, so specs and test
+ * fixtures are not checked themselves (the reviewer covers them); it does check that
+ * production code never reaches them.
+ *
  * Sheriff checks, for EVERY tag of the importing module, that its rule accepts
  * at least one tag of the imported module. Each provocation in
  * factory.provocations.json proves one rule still fails when broken (CI:
@@ -36,6 +40,8 @@ export const config: SheriffConfig = {
     'projects/<area>-<product>/src/testing': ['area:<area>', 'product:<area>-<product>', 'type:testing', 'runtime:test'],
     'libs/shared/ui/src': ['area:shared', 'type:ui', 'runtime:prod'],
     'libs/<area>/domain/src': ['area:<area>', 'type:domain', 'runtime:prod'],
+    // A product's own business rules, when it needs some (none yet). Area names have no hyphens.
+    'libs/<area>/<product>-domain/src': ['area:<area>', 'product:<area>-<product>', 'type:domain', 'runtime:prod'],
     // The finance API client belongs to the banking product (lab table: "a product's API client → only that product").
     'libs/finance/data-access/src': ['area:finance', 'product:finance-banking', 'type:data-access', 'runtime:prod'],
   },
@@ -50,7 +56,7 @@ export const config: SheriffConfig = {
     'type:domain': ({ toTags }) => toTags.includes('type:domain'),
 
     // factory · universal 3 — test support never reaches production code.
-    'runtime:prod': ({ toTags }) => !toTags.includes('runtime:test') && !toTags.includes('runtime:dev'),
+    'runtime:prod': ({ toTags }) => !toTags.includes('runtime:test'),
     'runtime:test': ({ toTags }) => !toTags.includes('app'),
 
     // ── Lab permission table (design session 21–22 Nov 2026, Rubén) ──
@@ -58,20 +64,24 @@ export const config: SheriffConfig = {
     'type:ui': ['type:ui', 'type:util', 'type:contracts'],
     // Root shell: industry-agnostic. Shared design, utilities, contracts and platform only.
     'level:1': ['type:ui', 'type:util', 'type:contracts', 'type:platform'],
-    // Industry shell: everything shared, plus its industry's domain and security. Never a product's own code.
+    // Industry shell: everything shared, plus its industry's domain and security. A product's own
+    // domain or API client is denied by the area rule below (it carries a product tag).
     'level:2': ['type:ui', 'type:util', 'type:contracts', 'type:platform', 'type:domain', 'type:security'],
     // Products compose freely; the area and product rules below decide whose code.
     'level:3': ['type:*'],
     // An area's domain and security → only that area. Shared code sees no area.
-    'area:*': ({ from, toTags }) => toTags.includes(from) || toTags.includes('area:shared'),
-    // A product's domain and API client → only that product.
+    // A product's domain and API client → only that product: product-tagged code is denied to
+    // every importer that does not carry the same product tag (industry shell and area domain included).
+    'area:*': ({ from, fromTags, toTags }) =>
+      (toTags.includes(from) || toTags.includes('area:shared')) &&
+      toTags.filter((t) => t.startsWith('product:')).every((t) => fromTags.includes(t)),
     'product:*': ({ from, toTags }) => toTags.includes(from) || !toTags.some((t) => t.startsWith('product:')),
     // The API client speaks the domain's language.
     'type:data-access': ['type:domain'],
     // Test fixtures use the shapes of the API and the domain.
     'type:testing': ['type:data-access', 'type:domain', 'type:testing'],
 
-    root: ['type:*', 'level:*'],
+    root: [],
     noTag: [],
   },
 };

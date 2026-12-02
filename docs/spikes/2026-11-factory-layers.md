@@ -1,5 +1,7 @@
 # Spike: which factory layers to adopt (9 Nov 2026)
 
+> **Superseded (2 Dec 2026):** the tags and the one-shot stop hook below were replaced by angular-agent-factory v0.2 (`sheriff.config.ts`, `.factory/hooks/`, `factory.provocations.json`). Kept as the record of how the rules were first proven.
+
 Time-boxed (~2 h) test of the pieces the factory plans to adopt, run against this lab (Angular 22.2, Native Federation 22.2.4). Goal: decide what to adopt, what to cut and what the factory still has to build.
 
 ## 1. Official Angular skills + Angular CLI MCP (layer 2)

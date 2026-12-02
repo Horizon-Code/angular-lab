@@ -9,7 +9,7 @@
       "file": "projects/finance-shell/src/app/remote.routes.ts",
       "append": "import { TicketPage } from '../../../finance-banking/src/app/ticket-page';\nexport const provoked = TicketPage;",
       "sensor": "npm run --silent lint:arch",
-      "expect": "remote\\.routes\\.ts[\\s\\S]*from tag app to tags [^\\n]*\\bapp\\b"
+      "expect": "projects/finance-shell/src/app/remote\\.routes\\.ts[\\s\\S]*from tag app to tags [^\\n]*\\bapp\\b"
     },
     {
       "id": "domain-imports-shared-ui",
@@ -46,7 +46,16 @@
       "file": "projects/finance-shell/src/app/remote.routes.ts",
       "append": "import { FINANCE_API } from '@lab/finance-data-access';\nexport const provoked = FINANCE_API;",
       "sensor": "npm run --silent lint:arch",
-      "expect": "remote\\.routes\\.ts[\\s\\S]*from tag (level:2|product:)"
+      "expect": "projects/finance-shell/src/app/remote\\.routes\\.ts[\\s\\S]*from tag level:2 to tags [^\\n]*type:data-access"
+    },
+    {
+      "id": "api-client-imports-shared-ui",
+      "rule": "The API client depends only on the domain",
+      "origin": "lab table (data-access speaks the domain's language)",
+      "file": "libs/finance/data-access/src/finance-api.ts",
+      "append": "import { RemoteError } from '@lab/shared-ui';\nexport const provoked = RemoteError;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "libs/finance/data-access/src/finance-api\\.ts[\\s\\S]*from tag type:data-access"
     },
     {
       "id": "test-fixtures-in-production",
@@ -97,6 +106,16 @@
       "append": "declare namespace localStorage { const getItem: (k: string) => string }\nexport const provoked = localStorage.getItem('draft');",
       "sensor": "npm run --silent lint",
       "expect": "order\\.ts[\\s\\S]*Ambient declarations are not allowed"
+    },
+    {
+      "id": "domain-imports-a-spec",
+      "universal": "domain-has-no-framework",
+      "rule": "Domain code never imports a test file (specs are not linted for purity)",
+      "origin": "lab · review of the factory v0.2 adoption",
+      "file": "libs/finance/domain/src/fees.ts",
+      "append": "import { provokedSpec } from './domain.spec';\nexport const provoked = provokedSpec;",
+      "sensor": "npm run --silent lint",
+      "expect": "fees\\.ts[\\s\\S]*Domain code must not import a test file"
     }
   ]
 }

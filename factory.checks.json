@@ -1,17 +1,17 @@
 {
-  "$comment": "Checks the factory stop hook runs when an agent says it is done. Keep them fast (lint, architecture, unit tests of the domain). The project owns this list.",
+  "$comment": "Checks the factory stop hook runs when an agent says it is done. Direct commands (not npm scripts) so an agent can't switch one off by editing package.json. The project owns this list; agents cannot edit it.",
   "checks": [
     {
       "name": "Lint (domain purity)",
-      "command": "npm run --silent lint"
+      "command": "npx --no -- eslint ."
     },
     {
       "name": "Architecture (Sheriff)",
-      "command": "npm run --silent lint:arch"
+      "command": "npx --no -- sheriff verify"
     },
     {
       "name": "Tests (domain + shared reference cases)",
-      "command": "npm run --silent test:domain"
+      "command": "npx --no -- vitest run --config vitest.domain.config.ts"
     }
   ],
   "sensorLog": "docs/sensor-log.md",
@@ -20,7 +20,10 @@
     "eslint.config.mjs",
     "factory.domain.json",
     "factory.provocations.json",
-    "factory.checks.json"
+    "factory.checks.json",
+    "vitest.domain.config.ts",
+    "contracts/finance/reference-cases.json",
+    ".github/"
   ],
   "timeoutSeconds": 300
 }
