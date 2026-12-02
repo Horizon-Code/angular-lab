@@ -49,7 +49,7 @@ Adding an industry is adding a sibling level-2 app; it never touches another ind
 
 ## Run it
 
-Requirements: Node 22, Docker, and Java 25 only if you want to run the server's tests outside Docker.
+Requirements: Node 22 or 24 (CI uses 24), Docker, and Java 25 only if you want to run the server's tests outside Docker.
 
 ```bash
 npm install
