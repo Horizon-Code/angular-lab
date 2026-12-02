@@ -1,0 +1,113 @@
+{
+  "$comment": "Template from angular-agent-factory. Each provocation breaks one rule in a temporary copy of the workspace and requires the sensor to fail for that reason. The three 'universal' entries are required; adapt their paths (written for the factory's default layout with two areas, alpha and beta) and add one entry per rule your project declares. Run: node .factory/sensors/provoke.mjs",
+  "provocations": [
+    {
+      "id": "app-imports-app",
+      "universal": "app-imports-app",
+      "rule": "An app never imports another app",
+      "origin": "factory \u00b7 universal 1 (Mezzalira, Steyer)",
+      "file": "projects/alpha-shell/src/app/app.ts",
+      "append": "import { App as OtherApp } from '../../../beta-shell/src/app/app';\nexport const provoked = OtherApp;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/alpha-shell/src/app/app\\.ts[\\s\\S]*from tag app to tags app"
+    },
+    {
+      "id": "domain-imports-ui",
+      "universal": "domain-is-pure",
+      "rule": "The domain depends only on domain code",
+      "origin": "factory \u00b7 universal 2",
+      "file": "libs/alpha/domain/src/lib/line-total.ts",
+      "append": "import { Badge } from '<your shared UI import>';\nexport const provoked = Badge;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "libs/alpha/domain/src/lib/line-total\\.ts[\\s\\S]*from tag type:domain"
+    },
+    {
+      "id": "root-shell-imports-domain",
+      "rule": "The root shell is area-agnostic: no domain code",
+      "origin": "EXAMPLE rule of the template (level:1)",
+      "file": "projects/shell/src/app/app.ts",
+      "append": "import { lineTotal } from '<alpha domain import>';\nexport const provoked = lineTotal;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/shell/src/app/app\\.ts[\\s\\S]*from tag (level:1|area:shared)"
+    },
+    {
+      "id": "area-imports-other-area-domain",
+      "rule": "An area never sees another area's code",
+      "origin": "EXAMPLE rule of the template (area isolation)",
+      "file": "projects/alpha-shell/src/app/app.ts",
+      "append": "import { isWithinLimit } from '<beta domain import>';\nexport const provoked = isWithinLimit;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/alpha-shell/src/app/app\\.ts[\\s\\S]*from tag area:alpha to tags area:beta"
+    },
+    {
+      "id": "test-support-in-production",
+      "universal": "test-support-not-in-prod",
+      "rule": "Test support never reaches production code",
+      "origin": "factory \u00b7 universal 3",
+      "file": "projects/alpha-shell/src/app/app.ts",
+      "append": "import { fakeUnitPriceMinor } from '<alpha test-support import>';\nexport const provoked = fakeUnitPriceMinor;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/alpha-shell/src/app/app\\.ts[\\s\\S]*from tag runtime:prod to tags [^\\n]*runtime:test"
+    },
+    {
+      "id": "dev-bootstrap-imports-other-app",
+      "universal": "app-imports-app",
+      "rule": "A development bootstrap imports its own app only",
+      "origin": "factory \u00b7 universal 1",
+      "file": "projects/alpha-shell/src/dev/main.dev.ts",
+      "append": "import { App as OtherApp } from '../../../alpha-catalog/src/app/app';\nexport const provoked = OtherApp;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/alpha-shell/src/dev/main\\.dev\\.ts[\\s\\S]*from tag runtime:dev to tags [^\\n]*\\bapp\\b"
+    },
+    {
+      "id": "production-imports-dev-bootstrap",
+      "universal": "test-support-not-in-prod",
+      "rule": "Production code never imports a development bootstrap",
+      "origin": "factory \u00b7 universal 3",
+      "file": "projects/alpha-shell/src/app/app.ts",
+      "append": "import * as dev from '../dev/main.dev';\nexport const provoked = dev;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/alpha-shell/src/app/app\\.ts[\\s\\S]*from tag runtime:prod to tags [^\\n]*runtime:dev"
+    },
+    {
+      "id": "domain-imports-angular",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain does not import Angular, RxJS or NgRx",
+      "origin": "factory \u00b7 universal 2",
+      "file": "libs/alpha/domain/src/lib/line-total.ts",
+      "append": "import { signal } from '@angular/core';\nexport const provoked = signal(0);",
+      "sensor": "npm run --silent lint",
+      "expect": "line-total\\.ts[\\s\\S]*'@angular/core' is a framework import"
+    },
+    {
+      "id": "domain-uses-local-storage",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain does not use browser APIs",
+      "origin": "factory \u00b7 universal 2",
+      "file": "libs/beta/domain/src/lib/limit.ts",
+      "append": "export const provoked = localStorage.getItem('limit');",
+      "sensor": "npm run --silent lint",
+      "expect": "limit\\.ts[\\s\\S]*'localStorage' is a browser API"
+    },
+    {
+      "id": "domain-imports-unapproved-package",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain imports only approved packages",
+      "origin": "factory \u00b7 universal 2",
+      "file": "libs/alpha/domain/src/lib/line-total.ts",
+      "append": "import { round } from 'lodash-es';\nexport const provoked = round;",
+      "sensor": "npm run --silent lint",
+      "expect": "line-total\\.ts[\\s\\S]*'lodash-es' is not on the domain's approved list"
+    },
+    {
+      "id": "domain-hides-global-with-declare",
+      "universal": "domain-has-no-framework",
+      "rule": "The domain cannot hide a browser global behind an ambient declaration",
+      "origin": "factory \u00b7 universal 2",
+      "file": "libs/beta/domain/src/lib/limit.ts",
+      "append": "declare namespace localStorage { const getItem: (k: string) => string }\nexport const provoked = localStorage.getItem('limit');",
+      "sensor": "npm run --silent lint",
+      "expect": "limit\\.ts[\\s\\S]*Ambient declarations are not allowed"
+    }
+  ]
+}

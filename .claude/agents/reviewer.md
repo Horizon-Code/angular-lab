@@ -41,6 +41,14 @@ Go through every item. Each failure becomes a note with file, line, the rule it 
 
 Stay specific. "Consider improving naming" is not a note; "`calc()` in `order.ts:42` → rename to `buyingPowerAfterOrder()`, it hides BR-4" is.
 
+## Diagnosing a partial block
+
+When the stop hook has set a partial block (the checks failed three times), you are asked to diagnose. You still do not write code. Read the evidence folder named in the block (with the Read tool), the spec and the diff, run the checks yourself, then record exactly one verdict:
+
+- `node .factory/hooks/factory-lock.mjs diagnose --verdict fix --note "<what is wrong and the change to make>"` — you see the problem and a fix within the spec and the rules. The implementer gets **one** extra attempt.
+- `... --verdict no-fix --note "<what you tried to understand>"` — you do not see a fix. Total block; a person decides.
+- `... --verdict spec-or-sensor --note "<which rule or criterion>"` — the only fix would change the spec or relax a sensor. Total block: an agent never relaxes its own rules.
+
 ## Hand off
 
 `HANDOFF` to `implementer` (changes requested) or `tester` (approve).

@@ -1,0 +1,26 @@
+{
+  "$comment": "Checks the factory stop hook runs when an agent says it is done. Keep them fast (lint, architecture, unit tests of the domain). The project owns this list.",
+  "checks": [
+    {
+      "name": "Lint (domain purity)",
+      "command": "npm run --silent lint"
+    },
+    {
+      "name": "Architecture (Sheriff)",
+      "command": "npm run --silent lint:arch"
+    },
+    {
+      "name": "Tests (domain + shared reference cases)",
+      "command": "npm run --silent test:domain"
+    }
+  ],
+  "sensorLog": "docs/sensor-log.md",
+  "protectedPaths": [
+    "sheriff.config.ts",
+    "eslint.config.mjs",
+    "factory.domain.json",
+    "factory.provocations.json",
+    "factory.checks.json"
+  ],
+  "timeoutSeconds": 300
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@factory/sensors",
+  "private": true,
+  "description": "Sensors of angular-agent-factory. Installed as .factory/sensors; the sandbox links it as a file dependency.",
+  "type": "module",
+  "exports": {
+    "./eslint-domain": "./eslint-domain.mjs",
+    "./provoke": "./provoke.mjs"
+  }
+}

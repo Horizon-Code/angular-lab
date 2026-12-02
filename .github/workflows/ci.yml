@@ -18,7 +18,10 @@ jobs:
       - run: npm ci
       # The TypeScript contract must be generated from the committed OpenAPI document.
       - run: npm run contract:check
+      - run: npm run lint
       - run: npm run lint:arch
+      # Every boundary rule must still fail when broken (factory v0.2 provoked violations).
+      - run: npm run lint:provoke
       - run: npm test
       - run: npm run build
 
