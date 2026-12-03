@@ -6,7 +6,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.factory/hooks/stop.mjs\"",
-            "timeout": 900
+            "timeout": 960
           }
         ]
       }
@@ -27,7 +27,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.factory/hooks/stop.mjs\"",
-            "timeout": 900
+            "timeout": 960
           }
         ]
       }

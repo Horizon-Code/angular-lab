@@ -1,16 +1,16 @@
 # Architecture boundaries
 
-> Source of truth for this workspace's architecture, read by people and by agents **before** they create, move or connect libraries. `AGENTS.md` keeps only the red lines and a link here; this document holds the detail; `sheriff.config.ts` enforces it. Pattern adopted from Manfred Steyer (Angular Architects), *AI-Assisted Coding: Architecture as an Executable Contract* (2026), via angular-agent-factory.
+> Source of truth for this workspace's architecture, read by people and by agents **before** they create, move or connect libraries. `AGENTS.md` keeps only the red lines and a link here; this document holds the detail; `sheriff.config.ts` (boundaries) and `eslint.config.mjs` with `factory.domain.json` (domain purity, storage ownership) enforce it. Pattern adopted from Manfred Steyer (Angular Architects), *AI-Assisted Coding: Architecture as an Executable Contract* (2026), via angular-agent-factory.
 
 ## Red lines (always; enforced by the factory)
 
 1. An app never imports another app; apps meet at runtime (Native Federation).
 2. The domain is pure: business rules only, no framework, no browser APIs, only approved packages (`factory.domain.json`).
-3. Test support and development bootstraps never reach production code.
+3. Test support never reaches production code.
 
 ## Levels
 
-`shell` (1, industry-agnostic) → `<industry>-shell` (2, owns the industry's session) → `<industry>-<product>` (3). Never a fourth level.
+`shell` (1, industry-agnostic) → `<industry>-shell` (2, owns the industry's session) → `<industry>-<product>` (3). Never a fourth level (a convention the reviewer checks; no sensor enforces it).
 
 ## Areas
 
@@ -25,6 +25,9 @@
 `app (level 3) → ui, util, contracts, platform, domain, security, data-access` · `app (level 2) → ui, util, contracts, platform, domain, security` (never a product's code) · `app (level 1) → ui, util, contracts, platform` · `data-access → domain` · `ui → ui, util, contracts` · `domain → domain` · `testing → data-access, domain, testing`.
 
 ## Where new code goes
+
+A new library outside the patterns already declared in `sheriff.config.ts` (e.g. the first `security`, `util`, `contracts` or `<product>-domain` library) must first get its module and tags there — a person does it — or `lint:arch` fails.
+
 
 - A business rule of the whole industry → `libs/finance/domain`. A rule only one product uses → `libs/finance/<product>-domain`.
 - A call to the server → the product's API client (`libs/finance/data-access` for banking). The contract types are generated from `contracts/finance/openapi.json`, never written by hand.
