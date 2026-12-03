@@ -22,6 +22,8 @@ jobs:
       - run: npm run lint:arch
       # Every boundary rule must still fail when broken (factory v0.2 provoked violations).
       - run: npm run lint:provoke
+      # Shared federation packages must have one version across independently built apps.
+      - run: node .factory/sensors/shared-versions.mjs
       - run: npm test
       - run: npm run build
 

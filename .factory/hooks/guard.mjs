@@ -80,7 +80,7 @@ if (tool === 'Bash' && /factory-lock(?:\.mjs)?\s+(?:status|diagnose|unlock)\b/.t
 }
 
 // 2. The runtime state and the sensors are off-limits to agents (reading them is fine).
-const DEFAULT_PROTECTED = ['factory.checks.json', 'factory.provocations.json', 'factory.domain.json', 'eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', '.factory/', '.claude/settings.json', '.claude/settings.local.json'];
+const DEFAULT_PROTECTED = ['factory.checks.json', 'factory.provocations.json', 'factory.domain.json', 'factory.federation.json', 'factory.levels.json', 'eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', '.factory/', '.claude/settings.json', '.claude/settings.local.json'];
 const declared = readChecks(dir)?.protectedPaths ?? [];
 const PROTECTED = [...DEFAULT_PROTECTED, ...declared];
 const norm = (p) => p.replaceAll('\\', '/');

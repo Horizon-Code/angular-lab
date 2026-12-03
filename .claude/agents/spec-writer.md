@@ -27,7 +27,7 @@ Create `specs/<area>-<feature>.md` using `templates/spec.md`. Fill every section
 
 - Do not design the code. No component names, no file paths beyond the spec itself.
 - Prefer fewer, sharper acceptance criteria over many vague ones. Every criterion must be checkable by an E2E test.
-- Use the domain's real vocabulary (e.g. *limit order*, *buying power*, *settlement currency*), and define any term a newcomer would not know in a short glossary.
+- Use the domain's real vocabulary (e.g. *backorder*, *net price*, *settlement currency*), and define any term a newcomer would not know in a short glossary.
 
 ## Hand off
 

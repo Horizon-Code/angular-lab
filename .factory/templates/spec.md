@@ -26,6 +26,28 @@ Related: <links to previous specs, issues>
 |---|---|---|---|---|
 | | | | | |
 
+## Entry contract and state between micro-frontends
+
+_Fill only if the feature receives data from, or hands data to, another micro-frontend or the shell. Defaults and reasons: skill `hierarchical-micro-frontends`, reference "state between micro-frontends"._
+
+**In (entry contract)**
+
+| Piece | Where it arrives (URL segment / query / entry object) | Owner | Sensitive? |
+|---|---|---|---|
+| | | | |
+
+**Out (exit contract)** — what this micro asks the shell to do (navigate to …, with which identifiers).
+
+**Channels**
+
+| Data | Channel (backend · URL id · platform context · typed event · own storage scoped to a flow id) | Obligations | Sensor | Sensitive? |
+|---|---|---|---|---|
+| | | | | |
+
+Never a shared store, never another micro's storage; sensitive data never in the URL, storage or events.
+
+**Cases** — reload · back button · deep link · arriving without an identifier · expired identifier · two tabs.
+
 ## Acceptance criteria
 
 - **AC-1** — Given …, when …, then …

@@ -4,7 +4,7 @@ _Checked against Angular 22.3 · December 2026_
 
 ## What belongs in the domain
 
-Only the **business's** rules: types, validations, calculations. "A limit order needs a limit price above zero" is domain. The **application's** rules — navigation, forms, session, loading states — stay in Angular (components, stores, services). This is light hexagonal architecture, and it matches the split Angular Architects use (entities / application and facades / infrastructure), with each part in its own library.
+Only the **business's** rules: types, validations, calculations. "A discount code cannot take the total below zero" is domain. The **application's** rules — navigation, forms, session, loading states — stay in Angular (components, stores, services). This is light hexagonal architecture, and it matches the split Angular Architects use (entities / application and facades / infrastructure), with each part in its own library.
 
 ## What the domain may not use
 
@@ -25,7 +25,7 @@ _This part is a convention, not enforced by the lint: `new Date()`, `Date.now()`
 A pure function cannot read the clock, or its tests depend on when they run. The pattern:
 
 1. The **clock** lives in a utilities library, as one shared instance (an injectable `Clock` with `now()`; tests provide a fixed one).
-2. The **domain function receives the time as data**: `isMarketOpen(at: Date, calendar: Calendar): boolean`.
+2. The **domain function receives the time as data**: `isPromotionActive(at: Date, promotion: Promotion): boolean`.
 3. The **store or service of the micro-frontend assembles them**: it asks the clock and passes the value to the domain.
 
 The same applies to anything from the environment: random ids, the user's locale, feature flags. The domain gets values, never sources.

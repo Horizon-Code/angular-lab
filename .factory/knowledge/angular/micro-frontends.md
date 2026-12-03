@@ -1,56 +1,31 @@
 # Micro-frontends: hierarchical Native Federation
 
-How to compose an Angular application from micro-frontends organised as a tree, and the rules agents follow when they add one. Paths are the factory's default layout; a target repository can remap them in its own `AGENTS.md`.
+_Checked against Angular 22.3 and Native Federation 22.3.0 (core 4.12.0) · December 2026_
+
+**The rules now live in the layer-4 skill:** [`skills/hierarchical-micro-frontends`](../../skills/hierarchical-micro-frontends/SKILL.md), installed into `.claude/skills/` by `install.sh` and loaded by the implementer and the reviewer when a task touches federation. It builds on Luca Mezzalira's `reviewing-mfe-boundaries` skill (MIT), installed alongside it. This page is the summary.
 
 ## Shape: a tree of at most three levels
 
 ```
-shell                        level 1 — root host: auth, top navigation, loads domain shells
-└── <domain>-shell           level 2 — a business domain (finance, health…): its own navigation, loads its products
-    └── <domain>-<product>   level 3 — a product journey (banking, crypto…)
+shell                        level 1 — root host: auth shell, top navigation, loads area shells
+└── <area>-shell             level 2 — a business area (e.g. retail, health…): its own navigation, loads its products
+    └── <area>-<product>     level 3 — a product journey (e.g. checkout, catalog…)
 ```
 
-- A level-2 micro is both a **remote** (exposed to the root shell) and a **host** (loads its level-3 remotes).
-- Adding a domain = adding a sibling level-2 micro. It never changes another domain.
-- No fourth level. If a product needs sub-areas, they are routes inside the product, not new micros.
+## The rules in one line each
 
-## Why a tree
-
-- Ownership follows the domain: one team per domain, one team per product.
-- Each level deploys on its own; the root shell does not rebuild when a product ships.
-- The hard part — sharing Angular, auth and the design system exactly once across nested hosts — is solved once, at the root.
-
-## Rules
-
-1. **Manifest per host.** Each host resolves its remotes from its own manifest (e.g. `federation.manifest.json`) at runtime, so environments change URLs without a rebuild.
-2. **Share once.** `@angular/*`, `rxjs`, `@ngrx/signals` and `libs/shared/*` are shared as singletons with `strictVersion`. A remote must not ship its own copy.
-3. **No cross-micro imports.** A micro imports only from `libs/shared/*` and its own domain's `libs/<domain>/*`. Talking to a sibling happens through the URL or through a shared service contract in `libs/shared`.
-4. **Expose routes, not components.** A remote exposes `./routes` (an Angular `Routes` array). Hosts lazy-load it inside `loadChildren` through **one shared helper** (e.g. `loadRemoteRoutes('<remote>')` in `libs/shared`), never by calling the federation runtime directly in each host.
-5. **One federation runtime.** Only the bootstrapped application calls `initFederation()`. Nested hosts receive that runtime through Angular DI (an `InjectionToken`, e.g. `FEDERATION`) and register their own remotes with it (e.g. `initRemoteEntry`) instead of initialising federation again. When a level-2 micro runs alone, it is the bootstrapped app and initialises the runtime itself.
-6. **Fail soft.** If a remote does not load, its host shows an error card with retry for that area; the rest of the app keeps working.
-7. **Each micro also runs alone.** `ng serve <micro>` starts it standalone, so teams can work without the full tree.
-
-## Typical wiring
-
-```ts
-// shell — level 1
-export const routes: Routes = [
-  { path: 'finance', loadChildren: loadRemoteRoutes('finance-shell') },
-];
-```
-
-```ts
-// finance-shell — level 2, exposed to the shell as ./routes
-export const routes: Routes = [
-  { path: '', component: FinanceHome },
-  { path: 'banking', loadChildren: loadRemoteRoutes('finance-banking') },
-];
-```
-
-`loadRemoteRoutes` takes the runtime from the DI token, loads the remote's `./routes` and turns a load failure into the fail-soft error route. A worked implementation lives in [angular-lab](https://github.com/Horizon-Code/angular-lab).
+1. At most three levels; depth 2 only as a vertical split by routes, each level a full host.
+2. One federation runtime: only the bootstrapped app initialises it; nested hosts get it through DI.
+3. A manifest per host; no remote URLs in code.
+4. Remotes expose `./routes`, loaded by one shared helper that fails soft.
+5. Routes and menu come from the manifest: adding an area is configuration.
+6. Every level fails soft and also starts alone.
+7. Share Angular, RxJS, NgRx and `libs/shared/*` once, with a declared version strategy.
+8. State between micro-frontends goes through an entry contract and an exit contract; never a shared store or shared storage ([decision procedure](../../skills/hierarchical-micro-frontends/references/state-between-micro-frontends.md), a proposal with defaults).
 
 ## Pitfalls
 
-- Two copies of Angular at runtime because one remote pinned a different minor version: check the shared versions in CI.
-- A nested host calling `initFederation()` a second time: it creates a second runtime and shared singletons break. Use the injected one.
-- Global styles leaking between micros: use the design system's tokens and component styles; avoid global selectors in remotes.
+- Two copies of Angular at runtime after a version drift between builds: the shared-versions sensor and the smoke test catch it.
+- A nested host calling `initFederation()` again: a second runtime; "singletons" break.
+- A value in `sessionStorage` read by a flow that did not write it: stale data. Use the URL and the backend; scope own storage to a flow id.
+- Global styles leaking between micros: use design-system tokens; avoid global selectors in remotes.

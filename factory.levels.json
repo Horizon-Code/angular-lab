@@ -1,0 +1,46 @@
+{
+  "$comment": "Smoke test of the micro-frontend levels (angular-agent-factory). Start your apps, then: npx playwright test .factory/sensors/smoke-levels.spec.mjs. Root level first, deepest last; replace every value with your own. The sharedPackages pattern must match the main bundle of each shared package in your build output only (check dist/: secondary entry points such as rxjs-interop have their own bundles).",
+  "baseUrl": "http://localhost:4200",
+  "levels": [
+    {
+      "name": "shell",
+      "path": "/",
+      "expectText": "<text on the root page>"
+    },
+    {
+      "name": "<area>-shell",
+      "path": "/<area>",
+      "expectText": "<text on the area page>"
+    },
+    {
+      "name": "<area>-<product>",
+      "path": "/<area>/<product>",
+      "expectText": "<text on the product page>"
+    }
+  ],
+  "sharedPackages": [
+    {
+      "name": "@angular/core",
+      "pattern": "/_angular_core[.-][^/_]*\\.js$"
+    }
+  ],
+  "remoteDown": [
+    {
+      "remote": "<area>-shell",
+      "requestPattern": "<host:port or path of its remoteEntry>",
+      "path": "/<area>",
+      "expectFallbackText": "<your fail-soft message>",
+      "expectStillText": "<text from the root layout>"
+    }
+  ],
+  "staleData": [
+    {
+      "path": "/<area>/<product>",
+      "storage": "session",
+      "key": "<a key an older flow may have left>",
+      "value": "STALE",
+      "readyText": "<text on the product page>",
+      "mustNotShowText": "STALE"
+    }
+  ]
+}
