@@ -34,8 +34,13 @@ const previewUrl = (previewId: string) => `${PREVIEWS}/${encodeURIComponent(prev
  * Commands against the finance API. Reads are exposed as resources (see
  * `injectTicketData`, `injectPendingPreview`, `injectPreview`). Every command
  * answers with an outcome the UI switches on; it never throws.
+ *
+ * Product-scoped, NOT `providedIn: 'root'`: provide it next to the product's
+ * `provideHttpClient(...)` (banking: remote.routes.ts). In the federated app the
+ * root injector belongs to the shell, whose HttpClient has none of the product's
+ * interceptors (scenario header, 15 s timeout).
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class FinanceApi {
   private readonly http = inject(HttpClient);
 

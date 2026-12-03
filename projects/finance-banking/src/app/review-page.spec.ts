@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { FINANCE_REQUEST_TIMEOUT, financeRequestTimeout, OrderDraftRequest, Preview, RejectionReason } from '@lab/finance-data-access';
+import { FinanceApi, FINANCE_REQUEST_TIMEOUT, financeRequestTimeout, OrderDraftRequest, Preview, RejectionReason } from '@lab/finance-data-access';
 import {
   CASH_ACCOUNT,
   CONSENT_PREVIEW,
@@ -54,7 +54,7 @@ async function setup(timeoutMs?: number) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
-        { path: '', providers: [OrderFlow], children: orderRoutes },
+        { path: '', providers: [FinanceApi, OrderFlow], children: orderRoutes },
         { path: 'elsewhere', component: Elsewhere },
       ]),
       provideHttpClient(withInterceptors([financeRequestTimeout])),

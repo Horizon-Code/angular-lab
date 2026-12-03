@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { FINANCE_REQUEST_TIMEOUT, financeRequestTimeout, OrderDraftRequest, RejectionReason } from '@lab/finance-data-access';
+import { FinanceApi, FINANCE_REQUEST_TIMEOUT, financeRequestTimeout, OrderDraftRequest, RejectionReason } from '@lab/finance-data-access';
 import {
   CASH_ACCOUNT,
   INSTRUMENTS,
@@ -37,7 +37,7 @@ const waitPastTimeout = () => new Promise((resolve) => setTimeout(resolve, SHORT
 async function setup(url = '/', timeoutMs?: number) {
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([{ path: '', providers: [OrderFlow], children: orderRoutes }]),
+      provideRouter([{ path: '', providers: [FinanceApi, OrderFlow], children: orderRoutes }]),
       provideHttpClient(withInterceptors([financeRequestTimeout])),
       provideHttpClientTesting(),
       ...(timeoutMs ? [{ provide: FINANCE_REQUEST_TIMEOUT, useValue: timeoutMs }] : []),
