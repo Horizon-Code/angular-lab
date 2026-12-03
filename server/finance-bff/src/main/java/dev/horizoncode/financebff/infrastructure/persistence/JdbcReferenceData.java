@@ -32,6 +32,19 @@ public class JdbcReferenceData implements ReferenceDataPort {
                  GROUP BY symbol) o ON o.symbol = i.symbol
       """;
 
+  /**
+   * Buying power (BR-9): cash minus what the client's open buy orders on that account reserve.
+   * An executed or cancelled order no longer reserves anything.
+   */
+  private static final String CASH_ACCOUNTS =
+      """
+      SELECT a.id, a.name, a.currency, a.available - COALESCE(r.reserved, 0) AS available
+      FROM cash_account a
+      LEFT JOIN (SELECT client_id, cash_account_id, total_currency, SUM(estimated_total) AS reserved FROM client_order
+                 WHERE side = 'BUY' AND status = 'OPEN' GROUP BY client_id, cash_account_id, total_currency) r
+             ON r.cash_account_id = a.id AND r.client_id = a.client_id AND r.total_currency = a.currency
+      """;
+
   private final JdbcClient jdbc;
 
   JdbcReferenceData(JdbcClient jdbc) {
@@ -54,7 +67,7 @@ public class JdbcReferenceData implements ReferenceDataPort {
 
   @Override
   public Optional<CashAccount> cashAccount(String clientId, String cashAccountId) {
-    return jdbc.sql("SELECT id, name, currency, available FROM cash_account WHERE client_id = :client AND id = :id")
+    return jdbc.sql(CASH_ACCOUNTS + " WHERE a.client_id = :client AND a.id = :id")
         .param("client", clientId)
         .param("id", cashAccountId)
         .query(this::cashAccount)
@@ -63,7 +76,7 @@ public class JdbcReferenceData implements ReferenceDataPort {
 
   @Override
   public Optional<CashAccount> defaultCashAccount(String clientId) {
-    return jdbc.sql("SELECT id, name, currency, available FROM cash_account WHERE client_id = :client AND is_default")
+    return jdbc.sql(CASH_ACCOUNTS + " WHERE a.client_id = :client AND a.is_default")
         .param("client", clientId)
         .query(this::cashAccount)
         .optional();

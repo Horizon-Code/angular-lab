@@ -1,8 +1,10 @@
 # Spec: banking — order review with server validation
 
-Status: approved (scope and acceptance criteria approved by the repo owner's standing delegation, 2026-11-09)
+Status: approved (scope and acceptance criteria approved by the repo owner's standing delegation, 2026-11-09) · slice 1 delivered · slice 2 specified in [banking-review-server-preview](banking-review-server-preview.md)
 Owner: Rubén Pasamar
-Related: [docs/domain/finance-orders.md](../docs/domain/finance-orders.md) (journey shape, rules 1–7, backend outcomes)
+Related: [docs/domain/finance-orders.md](../docs/domain/finance-orders.md) (journey shape, rules 1–7, backend outcomes) · slice 2: [banking-review-server-preview](banking-review-server-preview.md)
+
+> **Slice 2 (review and confirmation) is specified in [banking-review-server-preview.md](banking-review-server-preview.md)**, with a server-side preview, an opaque preview id in the URL, single-use confirmation, expiry, resuming and re-validation. It keeps AC-5 – AC-12 below with the same numbers and intent, made precise, and adds AC-13 – AC-29. Where the two differ (API contract, scenarios, review and confirmation states), the slice-2 spec wins.
 
 ## Goal
 
@@ -34,7 +36,7 @@ As a client placing a buy or sell order, I see what the bank will actually do wi
 
 ## API contract
 
-All endpoints live under `/api/finance`, served by `finance-bff` (Java). The authoritative contract is the generated OpenAPI document `contracts/finance/openapi.json`; this table is the readable summary. (Slice 1 shipped with a mock API in the browser; phase 3 of the server replaced it.)
+All endpoints live under `/api/finance`, served by `finance-bff` (Java). The authoritative contract is the generated OpenAPI document `contracts/finance/openapi.json`; this table is the readable summary as of slice 1. (Slice 1 shipped with a mock API in the browser; phase 3 of the server replaced it.) **Slice 2 changes it** (previews stored on the server, new endpoints, 409/410): see [the slice-2 API contract](banking-review-server-preview.md#api-contract).
 
 | Method and path | Response |
 |---|---|
@@ -46,7 +48,7 @@ All endpoints live under `/api/finance`, served by `finance-bff` (Java). The aut
 
 Rejection reasons: `insufficient-funds`, `market-closed`, `invalid-price`, `position-exceeded`.
 
-Scenarios (selected with `?scenario=<name>` in the URL; default `accepted`):
+Scenarios (selected with `?scenario=<name>` in the URL; default `accepted`; slice 2 adds more):
 
 | Scenario | Effect |
 |---|---|
@@ -54,7 +56,7 @@ Scenarios (selected with `?scenario=<name>` in the URL; default `accepted`):
 | `requires-consent` | Preview succeeds with `consentRequired: true`. |
 | `rejected:insufficient-funds`, `rejected:market-closed`, `rejected:invalid-price`, `rejected:position-exceeded` | Preview returns that rejection. |
 | `server-error` | Every call answers HTTP 500. |
-| `network-error` | Every call fails without a response. |
+| `network-error` | Every call fails without a response. (Since the server replaced the mock, a network error is provoked only in the browser, e.g. Playwright `route.abort()`.) |
 | `slow` | Every call answers after ~1.5 s. |
 | `empty` | `GET /instruments` returns an empty list. |
 
@@ -67,6 +69,8 @@ Scenarios (selected with `?scenario=<name>` in the URL; default `accepted`):
 | Rejection | — | — | — | Reason in plain language + **Back to ticket** (entries kept) |
 | Confirmation | "Placing your order…" | "We couldn't confirm whether your order was placed." + **Try again** (same preview id) | — | "Order placed" + reference and status |
 
+Slice 2 completes the review, documents, resume and confirmation states: see [the slice-2 states](banking-review-server-preview.md#states).
+
 ## Acceptance criteria
 
 **Ticket loads from the API**
@@ -75,7 +79,7 @@ Scenarios (selected with `?scenario=<name>` in the URL; default `accepted`):
 - **AC-3** — Given the API fails (server or network error), when the ticket opens, then an error with **Try again** is shown, not an empty ticket; and when the client presses **Try again** and the API now answers, the ticket appears.
 - **AC-4** — Given the API returns no instruments, when the ticket opens, then "There are no instruments available to trade right now." is shown.
 
-**Review**
+**Review** *(slice 2: made precise in [banking-review-server-preview](banking-review-server-preview.md#acceptance-criteria) under the same numbers)*
 - **AC-5** — Given a valid draft, when the client presses **Review order**, then "Checking your order with the bank…" is shown and then the review with total, fees and, for an instrument in another currency, the exchange rate.
 - **AC-6** — Given the client-side buying-power check warned, when the client reviews and the bank accepts the preview, then the review is shown normally (the warning did not block).
 - **AC-7** — Given the preview requires consent, when the review is shown, then a KID consent checkbox is shown, the step indicator counts the consent step, and **Confirm order** is disabled until it is ticked.
@@ -83,21 +87,21 @@ Scenarios (selected with `?scenario=<name>` in the URL; default `accepted`):
 - **AC-9** — Given the preview is rejected (each of the four reasons), then the reason is shown in plain language and **Back to ticket** returns to the ticket with the client's entries kept.
 - **AC-10** — Given the preview fails with a server or network error, then an error with **Try again** and **Back to ticket** is shown.
 
-**Confirmation**
+**Confirmation** *(slice 2, same note)*
 - **AC-11** — Given an accepted preview, when the client presses **Confirm order**, then "Order placed" is shown with the order reference and status.
 - **AC-12** — Given the confirmation call fails, when the client presses **Try again**, then the request is sent again with the same preview id.
 
 ## Tasks
 
-Delivered in two slices. Slice 1 is this PR; slice 2 is the week of 16 Nov.
+Delivered in two slices. Slice 1 (T-1 – T-3) is delivered; slice 2 is specified in [banking-review-server-preview](banking-review-server-preview.md#tasks), whose T-6 – T-11 replace T-4 and T-5.
 
 | ID | Task | Boundary | Covers |
 |---|---|---|---|
 | T-1 | Contract types and API client for the five endpoints | `libs/finance/data-access` | BR-1, contract |
 | T-2 | ~~Mock API in the browser~~ — superseded: scenarios are provoked on the server (`faults` profile) | `server/finance-bff` | Scenarios |
 | T-3 | Ticket loads instruments, cash account and rates from the API, with loading, error with retry and empty states | `projects/finance-banking` | AC-1 – AC-4 |
-| T-4 | Review step: preview, totals, FX rate, consent, rejections, errors | `projects/finance-banking`, `libs/finance/domain` if a rule appears | AC-5 – AC-10 (slice 2) |
-| T-5 | Confirmation with preview id and retry | `projects/finance-banking` | AC-11 – AC-12 (slice 2) |
+| T-4 | ~~Review step~~ — moved to slice 2 spec (T-9) | — | AC-5 – AC-10 |
+| T-5 | ~~Confirmation with preview id and retry~~ — moved to slice 2 spec (T-10) | — | AC-11 – AC-12 |
 
 ## Out of scope
 

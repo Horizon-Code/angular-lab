@@ -40,3 +40,10 @@ springdoc:
 lab:
   faults:
     slow-delay: 1500ms
+    no-response-delay: 30s
+  # Stored previews (spec banking-review-server-preview, BR-4/BR-5). Invalid values stop start-up.
+  previews:
+    market-ttl: 3m          # 2–5 minutes
+    # limit-ttl:            # optional cap for limit/stop previews; default: until the session closes
+    price-tolerance: 0.01   # 1 %, against the client (buy: higher, sell: lower): decided by Rubén, 3 Dec 2026
+    retention: 24h

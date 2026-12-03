@@ -21,6 +21,8 @@ export type CashAccount = Schemas['CashAccount'];
 export type OrderDraftRequest = Schemas['OrderDraftRequest'];
 export type PreviewResponse = Schemas['PreviewResponse'];
 export type PreviewOk = Schemas['PreviewOk'];
+/** A stored preview as its owner sees it (GET by id, pending check). */
+export type Preview = Schemas['Preview'];
 export type Rejection = Schemas['Rejection'];
 export type RejectionReason = Rejection['reason'];
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];
@@ -41,7 +43,8 @@ export type ContractChecks = [
   Assert<Same<Instrument['currency'], Currency>>,
   Assert<Same<OrderDraftRequest['side'], OrderSide>>,
   Assert<Same<OrderDraftRequest['type'], OrderType>>,
-  Assert<Same<NonNullable<Problem['issues']>[number], OrderIssue>>,
+  // The server adds one confirm-time issue the draft validator never produces.
+  Assert<Same<NonNullable<Problem['issues']>[number], OrderIssue | 'consent-required'>>,
   // The rates the server sends can be used wherever the domain expects a RateTable.
   Assert<paths['/api/finance/rates']['get']['responses'][200]['content']['application/json'] extends RateTable ? true : false>,
 ];

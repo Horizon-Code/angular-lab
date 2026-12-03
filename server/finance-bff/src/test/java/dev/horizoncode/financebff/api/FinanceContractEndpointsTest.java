@@ -22,7 +22,7 @@ class FinanceContractEndpointsTest {
   @Autowired MockMvc mvc;
 
   private ResultActions preview(String body) throws Exception {
-    return mvc.perform(post("/api/finance/orders/preview").contentType(MediaType.APPLICATION_JSON).content(body));
+    return mvc.perform(post("/api/finance/orders/previews").contentType(MediaType.APPLICATION_JSON).content(body));
   }
 
   private static String draft(String symbol, String side, String type, String quantity, String price) {
@@ -37,7 +37,7 @@ class FinanceContractEndpointsTest {
     mvc.perform(get("/api/finance/instruments"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].symbol").value("VWCE"))
-        .andExpect(jsonPath("$[2].currency").value("GBp"));
+        .andExpect(jsonPath("$[?(@.symbol == 'BRIT')].currency").value("GBp"));
     mvc.perform(get("/api/finance/cash-account"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.available.currency").value("EUR"));
@@ -132,27 +132,38 @@ class FinanceContractEndpointsTest {
   }
 
   @Test
+  void a_malformed_preview_id_is_a_400() throws Exception {
+    mvc.perform(get("/api/finance/orders/previews/not a valid id!"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
   void an_unknown_preview_is_a_404() throws Exception {
-    mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content("{\"previewId\": \"pv_nope\"}"))
+    mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content("{\"previewId\": \"pv_nope\", \"consentAccepted\": false}"))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
   }
 
   @Test
-  void confirming_the_same_preview_twice_never_places_two_orders() throws Exception {
+  void a_preview_is_single_use_the_second_confirmation_replays_the_first_order() throws Exception {
     String body = preview(draft("VWCE", "buy", "market", "1", null)).andReturn().getResponse().getContentAsString();
     String previewId = JsonPath.read(body, "$.previewId");
     assertThat(previewId).startsWith("pv_");
 
-    String place = "{\"previewId\": \"%s\"}".formatted(previewId);
+    String place = "{\"previewId\": \"%s\", \"consentAccepted\": false}".formatted(previewId);
     String first = mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content(place))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.outcome").value("accepted"))
         .andExpect(jsonPath("$.status").value("open"))
         .andReturn().getResponse().getContentAsString();
-    String second = mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content(place))
-        .andReturn().getResponse().getContentAsString();
 
-    assertThat((String) JsonPath.read(second, "$.orderId")).isEqualTo(JsonPath.read(first, "$.orderId"));
+    mvc.perform(post("/api/finance/orders").contentType(MediaType.APPLICATION_JSON).content(place))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.type").value("/problems/preview-already-used"))
+        .andExpect(jsonPath("$.orderId").value((String) JsonPath.read(first, "$.orderId")))
+        .andExpect(jsonPath("$.orderStatus").value("open"))
+        .andExpect(jsonPath("$.draft.symbol").value("VWCE"));
   }
 }

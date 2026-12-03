@@ -68,7 +68,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/finance/orders/preview': {
+  '/api/finance/orders/previews': {
     parameters: {
       query?: never;
       header?: never;
@@ -79,6 +79,38 @@ export interface paths {
     put?: never;
     post: operations['preview'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/finance/orders/previews/pending': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['pending'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/finance/orders/previews/{previewId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['preview_1'];
+    put?: never;
+    post?: never;
+    delete: operations['discard'];
     options?: never;
     head?: never;
     patch?: never;
@@ -105,7 +137,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     CashAccount: {
-      /** @description Always in a major currency. */
+      /** @description Buying power: cash minus what open buy orders reserve. Always in a major currency. */
       available: components['schemas']['Money'];
       id: string;
       name: string;
@@ -151,27 +183,63 @@ export interface components {
       type: 'market' | 'limit' | 'stop';
     };
     PlaceOrderRequest: {
+      /** @description True when the client accepted the document the preview asked for. */
+      consentAccepted: boolean;
       previewId: string;
     };
     PlaceOrderResponse: components['schemas']['OrderAccepted'] | components['schemas']['Rejection'];
-    PreviewOk: {
+    Preview: {
       consentRequired: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      draft: components['schemas']['OrderDraftRequest'];
       /** @description Estimated total in the cash account's currency, fees included. */
       estimatedTotal: components['schemas']['Money'];
+      /** @description Order value in the cash account's currency. */
+      estimatedValue: components['schemas']['Money'];
+      /**
+       * Format: date-time
+       * @description After this instant the preview can no longer be confirmed.
+       */
+      expiresAt: string;
       fees: components['schemas']['Money'];
       /** @description 1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match. */
       fxRate?: number;
+      instrumentName: string;
+      /** @description Opaque, single-use id of the stored preview. */
+      previewId: string;
+    };
+    PreviewOk: {
+      consentRequired: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      draft: components['schemas']['OrderDraftRequest'];
+      /** @description Estimated total in the cash account's currency, fees included. */
+      estimatedTotal: components['schemas']['Money'];
+      /** @description Order value in the cash account's currency. */
+      estimatedValue: components['schemas']['Money'];
+      /**
+       * Format: date-time
+       * @description After this instant the preview can no longer be confirmed.
+       */
+      expiresAt: string;
+      fees: components['schemas']['Money'];
+      /** @description 1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match. */
+      fxRate?: number;
+      instrumentName: string;
       /** @enum {string} */
       outcome: 'ok';
-      /** @description Opaque id of the stored preview. Confirming it twice returns the same order. */
+      /** @description Opaque, single-use id of the stored preview. */
       previewId: string;
     };
     PreviewResponse: components['schemas']['PreviewOk'] | components['schemas']['Rejection'];
     /** @description RFC 9457 Problem Details, served as application/problem+json. */
     Problem: {
       detail?: string;
+      /** @description 409 and 410 (owner only): the draft, so the ticket can be refilled. */
+      draft?: components['schemas']['OrderDraftRequest'];
       instance?: string;
-      /** @description Only for an invalid order draft: what is wrong with it. */
+      /** @description Only for an invalid order draft or a missing consent: what is wrong. */
       issues?: (
         | 'quantity-not-positive'
         | 'quantity-not-whole'
@@ -179,10 +247,29 @@ export interface components {
         | 'price-not-positive'
         | 'price-off-tick'
         | 'position-exceeded'
+        | 'consent-required'
       )[];
+      /** @description 409 when the preview placed an order. */
+      orderId?: string;
+      /**
+       * @description 409 when the preview placed an order.
+       * @enum {string}
+       */
+      orderStatus?: 'open' | 'executed';
+      /**
+       * @description 409 when the preview was rejected at confirmation.
+       * @enum {string}
+       */
+      reason?:
+        | 'insufficient-funds'
+        | 'market-closed'
+        | 'invalid-price'
+        | 'position-exceeded'
+        | 'price-changed';
       /** Format: int32 */
       status: number;
       title: string;
+      /** @description /problems/invalid-draft · /problems/malformed-request · /problems/preview-not-found · /problems/preview-already-used · /problems/preview-expired · /problems/server-error */
       type: string;
     };
     /** @description A business rejection: not an error, an outcome with a reason. */
@@ -190,7 +277,12 @@ export interface components {
       /** @enum {string} */
       outcome: 'rejected';
       /** @enum {string} */
-      reason: 'insufficient-funds' | 'market-closed' | 'invalid-price' | 'position-exceeded';
+      reason:
+        | 'insufficient-funds'
+        | 'market-closed'
+        | 'invalid-price'
+        | 'position-exceeded'
+        | 'price-changed';
     };
   };
   responses: never;
@@ -274,7 +366,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The order was placed, or the bank rejected it with a reason. */
+      /** @description The order was placed, or the bank rejected it with a reason (the preview is used either way). */
       200: {
         headers: {
           [name: string]: unknown;
@@ -283,7 +375,7 @@ export interface operations {
           'application/json': components['schemas']['PlaceOrderResponse'];
         };
       };
-      /** @description Malformed request. */
+      /** @description Malformed request, or the required consent was not accepted (issues: consent-required). */
       400: {
         headers: {
           [name: string]: unknown;
@@ -294,6 +386,24 @@ export interface operations {
       };
       /** @description No such preview for this client. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Already confirmed: the body replays the first decision. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Expired: the body carries the draft. */
+      410: {
         headers: {
           [name: string]: unknown;
         };
@@ -316,7 +426,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The bank's preview, or a business rejection with a reason. */
+      /** @description The stored preview (it replaces the client's pending one), or a business rejection with a reason. */
       200: {
         headers: {
           [name: string]: unknown;
@@ -327,6 +437,129 @@ export interface operations {
       };
       /** @description Malformed draft: unknown instrument or cash account, or a quantity the client should have blocked (see issues). */
       400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  pending: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The client's pending preview. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Preview'];
+        };
+      };
+      /** @description Nothing pending. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  preview_1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        previewId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The preview. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Preview'];
+        };
+      };
+      /** @description Malformed id. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Unknown, someone else's, discarded or replaced. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Already confirmed: the body replays the first decision and the draft. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Expired: the body carries the draft. */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  discard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        previewId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Discarded (or it had already expired). */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unknown, someone else's, discarded or replaced. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Already confirmed. */
+      409: {
         headers: {
           [name: string]: unknown;
         };

@@ -1,6 +1,8 @@
-import { Component, computed, input, linkedSignal, signal } from '@angular/core';
-import type { CashAccount, Instrument, RateTable } from '@lab/finance-data-access';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import type { CashAccount, Instrument, OrderDraftRequest, RateTable } from '@lab/finance-data-access';
 import { BuyingPowerCheck, checkBuyingPower, money, OrderIssue, OrderSide, OrderType, validateOrder } from '@lab/finance-domain';
+import { LabButton } from '@lab/shared-ui';
+import { MoneyPipe } from './money.pipe';
 
 const ISSUE_TEXT: Readonly<Record<OrderIssue, string>> = {
   'quantity-not-positive': 'Enter a quantity greater than zero.',
@@ -11,17 +13,25 @@ const ISSUE_TEXT: Readonly<Record<OrderIssue, string>> = {
   'position-exceeded': 'You cannot sell more than your available position.',
 };
 
-/** The order form. Receives its data from the page; owns only the client's entries. */
+/**
+ * The order form. Receives its data from the page; owns only the client's
+ * entries, starting from `draft` when the page restores one (Back to ticket).
+ */
 @Component({
   selector: 'banking-order-ticket',
+  imports: [LabButton, MoneyPipe],
   template: `
-    <p class="lead">{{ cashAccount().name }}: {{ cash().amount }} {{ cash().currency }}. Checks here guide you; the bank validates the order at review.</p>
+    <p class="lead">Cash account: {{ cashAccount().name }}. Checks here guide you; the bank validates the order at review.</p>
+    <p class="buying-power">
+      <span class="label">Buying power</span> <strong>{{ cash() | money }}</strong>
+      <span class="hint">Cash available to buy, after your open buy orders.</span>
+    </p>
 
-    <form class="ticket" (submit)="$event.preventDefault(); review()">
+    <form class="ticket" (submit)="$event.preventDefault(); submit()">
       <label>Instrument
         <select [value]="symbol()" (change)="symbol.set($any($event.target).value)">
           @for (i of instruments(); track i.symbol) {
-            <option [value]="i.symbol">{{ i.symbol }} — {{ i.name }}</option>
+            <option [value]="i.symbol" [selected]="i.symbol === symbol()">{{ i.symbol }} — {{ i.name }}</option>
           }
         </select>
       </label>
@@ -74,10 +84,7 @@ const ISSUE_TEXT: Readonly<Record<OrderIssue, string>> = {
         }
       </div>
 
-      <button type="submit" [disabled]="issues().length > 0">Review order</button>
-      @if (reviewed()) {
-        <p class="next" role="status">Review step with server validation is the next spec (banking-review).</p>
-      }
+      <button labButton variant="primary" type="submit" [disabled]="issues().length > 0">Review order</button>
     </form>
   `,
   styles: `
@@ -93,25 +100,30 @@ const ISSUE_TEXT: Readonly<Record<OrderIssue, string>> = {
     .issues { margin: 0; padding-left: 1.1rem; color: var(--lab-danger); }
     .warning { margin: 0; padding: .6rem .8rem; border-radius: 8px; background: var(--lab-warn-soft); color: var(--lab-warn); }
     .ok { margin: 0; color: var(--lab-muted); }
-    button { font: inherit; font-weight: 600; padding: .6rem 1rem; border-radius: 8px; border: 0; background: var(--lab-accent); color: var(--lab-bg); cursor: pointer; }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    .next { margin: 0; color: var(--lab-muted); font-size: .9rem; }
+    .buying-power { display: grid; gap: .1rem; margin: 0 0 1.25rem; max-width: 28rem; }
+    .buying-power .label { font-weight: 600; font-size: .9rem; }
   `,
 })
 export class OrderTicket {
   readonly instruments = input.required<readonly Instrument[]>();
   readonly cashAccount = input.required<CashAccount>();
   readonly rates = input.required<RateTable>();
+  /** Entries to start from (the draft kept when the client comes back to the ticket). */
+  readonly draft = input<OrderDraftRequest | null>(null);
+  /** The client pressed Review order with a draft the ticket's own checks allow. */
+  readonly review = output<OrderDraftRequest>();
 
   protected readonly issueText = ISSUE_TEXT;
   protected readonly cash = computed(() => this.cashAccount().available);
 
-  protected readonly symbol = linkedSignal(() => this.instruments()[0]?.symbol ?? '');
-  protected readonly side = signal<OrderSide>('buy');
-  protected readonly type = signal<OrderType>('market');
-  protected readonly quantity = signal(1);
-  protected readonly price = signal<number | undefined>(undefined);
-  protected readonly reviewed = signal(false);
+  protected readonly symbol = linkedSignal(() => {
+    const kept = this.draft()?.symbol;
+    return kept && this.instruments().some((i) => i.symbol === kept) ? kept : (this.instruments()[0]?.symbol ?? '');
+  });
+  protected readonly side = linkedSignal<OrderSide>(() => this.draft()?.side ?? 'buy');
+  protected readonly type = linkedSignal<OrderType>(() => this.draft()?.type ?? 'market');
+  protected readonly quantity = linkedSignal(() => this.draft()?.quantity ?? 1);
+  protected readonly price = linkedSignal<number | undefined>(() => this.draft()?.price);
 
   protected readonly instrument = computed(() => this.instruments().find((i) => i.symbol === this.symbol()) ?? this.instruments()[0]);
 
@@ -139,7 +151,16 @@ export class OrderTicket {
     this.price.set(raw === '' ? undefined : Number(raw));
   }
 
-  protected review(): void {
-    this.reviewed.set(true);
+  protected submit(): void {
+    if (this.issues().length > 0) return;
+    const type = this.type();
+    this.review.emit({
+      symbol: this.instrument().symbol,
+      side: this.side(),
+      type,
+      quantity: this.quantity(),
+      ...(type === 'market' ? {} : { price: this.price() }),
+      cashAccountId: this.cashAccount().id,
+    });
   }
 }

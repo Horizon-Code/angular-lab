@@ -62,3 +62,44 @@ jobs:
         run: docker compose logs --no-color
       - if: always()
         run: docker compose down -v
+
+  e2e:
+    name: E2E (Playwright, full stack)
+    needs: [build-and-test, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Fresh stack with fault injection on: the suite provokes failures through X-Lab-Scenario.
+      - run: docker compose up -d --build --wait
+        env:
+          FINANCE_PROFILES: faults
+      - name: Start the three apps
+        run: |
+          nohup npm start > /tmp/ng-start.log 2>&1 &
+          for port in 4200 4201 4202; do
+            for _ in $(seq 1 120); do curl -fs "http://localhost:$port/" > /dev/null 2>&1 && break; sleep 2; done
+            curl -fs "http://localhost:$port/" > /dev/null || { echo "app on $port never came up"; cat /tmp/ng-start.log; exit 1; }
+          done
+      - run: npm run e2e
+      - if: failure()
+        run: |
+          # The HTML report can't always be downloaded: print what each failed page looked like.
+          find dist/e2e -name error-context.md | head -12 | while read f; do echo "===== $f"; head -60 "$f"; done
+          tail -60 /tmp/ng-start.log || true
+          docker compose logs --no-color finance-bff | grep -E "WARN|ERROR" | tail -60
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: dist/e2e
+          retention-days: 7
+      - if: always()
+        run: docker compose down -v
+

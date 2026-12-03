@@ -9,7 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record CashAccountDto(
     @Schema(requiredMode = REQUIRED) String id,
     @Schema(requiredMode = REQUIRED) String name,
-    @Schema(requiredMode = REQUIRED, description = "Always in a major currency.") MoneyDto available) {
+    @Schema(requiredMode = REQUIRED, description = "Buying power: cash minus what open buy orders reserve. Always in a major currency.") MoneyDto available) {
 
   static CashAccountDto from(CashAccount a) {
     return new CashAccountDto(a.id(), a.name(), MoneyDto.from(a.available()));

@@ -2,11 +2,12 @@ package dev.horizoncode.financebff.infrastructure.faults;
 
 import dev.horizoncode.financebff.application.CoreBankingGateway;
 import dev.horizoncode.financebff.infrastructure.corebank.SimulatedCoreBanking;
+import java.time.Instant;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-/** Decorator: makes the simulated core bank refuse or ask for consent when a scenario says so. */
+/** Decorator: makes the simulated core bank refuse, ask for consent or reject at confirmation. */
 @Component
 @Primary
 @Profile("faults")
@@ -32,6 +33,15 @@ class FaultInjectingCoreBanking implements CoreBankingGateway {
 
   @Override
   public Placement place(String idempotencyKey, OrderRequest order) {
+    FaultScenario scenario = FaultScenario.current();
+    if (scenario.confirmRejection() != null) {
+      return new NotPlaced(scenario.confirmRejection());
+    }
     return delegate.place(idempotencyKey, order);
+  }
+
+  @Override
+  public Instant sessionClose(String symbol, Instant now) {
+    return delegate.sessionClose(symbol, now);
   }
 }
