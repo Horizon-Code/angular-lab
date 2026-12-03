@@ -30,7 +30,7 @@ public class JdbcPreviewStore implements PreviewStorePort {
              p.estimated_value, p.fees, p.estimated_total, p.total_currency, p.fx_rate, p.consent_required,
              p.created_at, p.expires_at, p.status, p.decided_at, p.rejection_reason, p.order_id, o.status AS order_status
       FROM order_preview p
-      LEFT JOIN client_order o ON o.id = p.order_id
+      LEFT JOIN client_order o ON o.id = p.order_id AND o.client_id = p.client_id
       """;
 
   private final JdbcClient jdbc;
@@ -41,8 +41,17 @@ public class JdbcPreviewStore implements PreviewStorePort {
 
   @Override
   public StoredPreview create(String clientId, NewPreview n) {
-    // BR-7: the previous pending preview is replaced (the partial unique index allows only one).
-    jdbc.sql("UPDATE order_preview SET status = 'REPLACED', decided_at = :now WHERE client_id = :client AND status = 'PENDING'")
+    // Two previews created at the same time for one client run one after another (lock until commit).
+    jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(:client))) l").param("client", clientId).query(Integer.class).single();
+    // BR-7: the previous pending preview is replaced. One that already expired stays "expired" (410 for 24 h),
+    // it is not "replaced" (404). The partial unique index allows only one PENDING row.
+    jdbc.sql(
+            """
+            UPDATE order_preview
+            SET status = CASE WHEN expires_at > :now THEN 'REPLACED' ELSE 'EXPIRED' END,
+                decided_at = CASE WHEN expires_at > :now THEN :now ELSE expires_at END
+            WHERE client_id = :client AND status = 'PENDING'
+            """)
         .param("client", clientId)
         .param("now", Timestamp.from(n.createdAt()))
         .update();
@@ -94,19 +103,26 @@ public class JdbcPreviewStore implements PreviewStorePort {
         .optional();
   }
 
-  /** {@code FOR UPDATE OF p}: a second confirmation waits here until the first one commits. */
+  /**
+   * A second confirmation waits on the row lock until the first one commits. The preview is then
+   * read by a <em>new</em> statement: a {@code SELECT … JOIN … FOR UPDATE} that waited would see the
+   * locked row re-checked but the joined order from its old snapshot (order status missing).
+   */
   @Override
   public Optional<StoredPreview> lockForConfirmation(String clientId, String previewId) {
-    return jdbc.sql(SELECT + " WHERE p.id = :id AND p.client_id = :client FOR UPDATE OF p")
-        .param("id", previewId)
-        .param("client", clientId)
-        .query(this::preview)
-        .optional();
+    boolean exists =
+        jdbc.sql("SELECT 1 FROM order_preview WHERE id = :id AND client_id = :client FOR UPDATE")
+            .param("id", previewId)
+            .param("client", clientId)
+            .query(Integer.class)
+            .optional()
+            .isPresent();
+    return exists ? find(clientId, previewId) : Optional.empty();
   }
 
   @Override
   public void markDiscarded(String clientId, String previewId, Instant now) {
-    jdbc.sql("UPDATE order_preview SET status = 'DISCARDED', decided_at = :now WHERE id = :id AND client_id = :client")
+    jdbc.sql("UPDATE order_preview SET status = 'DISCARDED', decided_at = :now WHERE id = :id AND client_id = :client AND status IN ('PENDING', 'EXPIRED')")
         .param("id", previewId)
         .param("client", clientId)
         .param("now", Timestamp.from(now))
@@ -118,7 +134,7 @@ public class JdbcPreviewStore implements PreviewStorePort {
     jdbc.sql(
             """
             UPDATE order_preview SET status = 'REJECTED', rejection_reason = :reason, decided_at = :now
-            WHERE id = :id AND client_id = :client
+            WHERE id = :id AND client_id = :client AND status = 'PENDING'
             """)
         .param("id", previewId)
         .param("client", clientId)
@@ -157,7 +173,7 @@ public class JdbcPreviewStore implements PreviewStorePort {
     jdbc.sql(
             """
             UPDATE order_preview SET status = 'PLACED', order_id = :order, decided_at = :now
-            WHERE id = :id AND client_id = :client
+            WHERE id = :id AND client_id = :client AND status = 'PENDING'
             """)
         .param("order", orderId)
         .param("id", preview.id())

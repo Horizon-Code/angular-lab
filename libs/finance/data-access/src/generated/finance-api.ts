@@ -137,7 +137,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     CashAccount: {
-      /** @description Always in a major currency. */
+      /** @description Buying power: cash minus what open buy orders reserve. Always in a major currency. */
       available: components['schemas']['Money'];
       id: string;
       name: string;

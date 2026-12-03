@@ -5,7 +5,7 @@
         "properties": {
           "available": {
             "$ref": "#/components/schemas/Money",
-            "description": "Always in a major currency."
+            "description": "Buying power: cash minus what open buy orders reserve. Always in a major currency."
           },
           "id": {
             "type": "string"

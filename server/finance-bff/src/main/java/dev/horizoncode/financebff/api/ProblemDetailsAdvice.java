@@ -92,7 +92,9 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     problem.setProperty("draft", Drafts.toWire(p.command()));
     if (p.orderId() != null) {
       problem.setProperty("orderId", p.orderId());
-      problem.setProperty("orderStatus", p.orderStatus() == null ? null : p.orderStatus().name().toLowerCase(Locale.ROOT));
+      if (p.orderStatus() != null) {
+        problem.setProperty("orderStatus", p.orderStatus().name().toLowerCase(Locale.ROOT));
+      }
     }
     if (p.rejectionReason() != null) {
       problem.setProperty("reason", p.rejectionReason().code());

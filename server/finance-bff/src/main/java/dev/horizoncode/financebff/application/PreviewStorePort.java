@@ -46,7 +46,9 @@ public interface PreviewStorePort {
     PLACED,
     REJECTED,
     DISCARDED,
-    REPLACED
+    REPLACED,
+    /** Expired when a newer preview arrived; still answers 410 until the retention ends. */
+    EXPIRED
   }
 
   record StoredPreview(

@@ -23,6 +23,12 @@ final class PreviewAccess {
         }
         throw new PreviewAlreadyUsedException(preview);
       }
+      case EXPIRED -> {
+        if (now.isAfter(preview.expiresAt().plus(retention))) {
+          throw new PreviewNotFoundException(preview.id());
+        }
+        throw new PreviewExpiredException(preview);
+      }
       case PENDING -> {
         if (preview.isExpiredAt(now)) {
           if (now.isAfter(preview.expiresAt().plus(retention))) {

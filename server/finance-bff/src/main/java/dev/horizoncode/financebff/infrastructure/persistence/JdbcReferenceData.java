@@ -40,8 +40,9 @@ public class JdbcReferenceData implements ReferenceDataPort {
       """
       SELECT a.id, a.name, a.currency, a.available - COALESCE(r.reserved, 0) AS available
       FROM cash_account a
-      LEFT JOIN (SELECT cash_account_id, SUM(estimated_total) AS reserved FROM client_order
-                 WHERE side = 'BUY' AND status = 'OPEN' GROUP BY cash_account_id) r ON r.cash_account_id = a.id
+      LEFT JOIN (SELECT client_id, cash_account_id, total_currency, SUM(estimated_total) AS reserved FROM client_order
+                 WHERE side = 'BUY' AND status = 'OPEN' GROUP BY client_id, cash_account_id, total_currency) r
+             ON r.cash_account_id = a.id AND r.client_id = a.client_id AND r.total_currency = a.currency
       """;
 
   private final JdbcClient jdbc;

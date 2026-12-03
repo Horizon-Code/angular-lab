@@ -184,7 +184,7 @@ class PreviewLifecycleTest {
           case PlaceOrder.Rejected rejected -> "rejected:" + rejected.reason();
         };
       } catch (PreviewAlreadyUsedException used) {
-        return "409:" + used.preview().orderId();
+        return "409:" + used.preview().orderId() + ":" + used.preview().orderStatus();
       } finally {
         TestClient.reset();
       }
@@ -203,7 +203,7 @@ class PreviewLifecycleTest {
     List<String> placed = results.stream().filter(r -> r.startsWith("placed:")).toList();
     assertThat(placed).hasSize(1);
     String orderId = placed.getFirst().substring("placed:".length());
-    assertThat(results).filteredOn(r -> r.startsWith("409:")).hasSize(n - 1).allMatch(r -> r.equals("409:" + orderId));
+    assertThat(results).filteredOn(r -> r.startsWith("409:")).hasSize(n - 1).allMatch(r -> r.equals("409:" + orderId + ":OPEN"));
     assertThat(jdbc.sql("SELECT COUNT(*) FROM client_order WHERE preview_id = :id").param("id", id).query(Integer.class).single()).isEqualTo(1);
   }
 
@@ -257,5 +257,55 @@ class PreviewLifecycleTest {
   void consent_is_not_needed_when_the_bank_does_not_ask_for_it() throws Exception {
     String id = previewId("VWCE", "buy", "market", "1", null);
     confirmIt(id).andExpect(jsonPath("$.outcome").value("accepted"));
+  }
+
+  @Test
+  void confirming_re_checks_the_position() throws Exception {
+    TestData.givePosition(jdbc, client, "BRIT", "10");
+    String id = previewId("BRIT", "sell", "market", "10", null);
+    jdbc.sql("UPDATE position SET quantity = 5 WHERE client_id = :c AND symbol = 'BRIT'").param("c", client.id()).update();
+    confirmIt(id).andExpect(jsonPath("$.outcome").value("rejected")).andExpect(jsonPath("$.reason").value("position-exceeded"));
+  }
+
+  @Test
+  void an_expired_preview_still_says_expired_after_a_new_one_is_created() throws Exception {
+    String old = previewId("VWCE", "buy", "market", "1", null);
+    clock.advance(Duration.ofMinutes(4));
+    String fresh = previewId("VWCE", "buy", "market", "2", null);
+    mvc.perform(get("/api/finance/orders/previews/" + old)).andExpect(status().isGone());
+    mvc.perform(get("/api/finance/orders/previews/pending")).andExpect(jsonPath("$.previewId").value(fresh));
+  }
+
+  @Test
+  void two_previews_created_at_once_leave_exactly_one_pending() throws Exception {
+    int n = 4;
+    CountDownLatch start = new CountDownLatch(1);
+    String owner = client.id();
+    String account = client.cashAccountId();
+    Callable<Integer> create = () -> {
+      TestClient.use(owner);
+      start.await();
+      try {
+        return mvc.perform(post("/api/finance/orders/previews").contentType(MediaType.APPLICATION_JSON)
+                .content(draft("VWCE", "buy", "market", "1", null, account)))
+            .andReturn().getResponse().getStatus();
+      } finally {
+        TestClient.reset();
+      }
+    };
+    List<Integer> statuses = new ArrayList<>();
+    try (ExecutorService pool = Executors.newFixedThreadPool(n)) {
+      List<Future<Integer>> futures = new ArrayList<>();
+      for (int i = 0; i < n; i++) {
+        futures.add(pool.submit(create));
+      }
+      start.countDown();
+      for (Future<Integer> f : futures) {
+        statuses.add(f.get());
+      }
+    }
+    assertThat(statuses).containsOnly(200);
+    assertThat(jdbc.sql("SELECT COUNT(*) FROM order_preview WHERE client_id = :c AND status = 'PENDING'")
+        .param("c", client.id()).query(Integer.class).single()).isEqualTo(1);
   }
 }
