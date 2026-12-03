@@ -16,6 +16,7 @@
     "lint:provoke": "node .factory/sensors/provoke.mjs",
     "contract:generate": "prettier --write contracts/finance/openapi.json && openapi-typescript contracts/finance/openapi.json -o libs/finance/data-access/src/generated/finance-api.ts && prettier --write libs/finance/data-access/src/generated/finance-api.ts",
     "contract:check": "npm run contract:generate && git diff --exit-code -- contracts/finance libs/finance/data-access/src/generated",
+    "e2e": "playwright test",
     "ng": "ng"
   },
   "private": true,
@@ -36,6 +37,7 @@
     "@angular/build": "^22.2.6",
     "@angular/cli": "^22.2.6",
     "@angular/compiler-cli": "^22.2.0",
+    "@playwright/test": "1.65.2",
     "@softarc/native-federation-orchestrator": "^4.8.0",
     "@softarc/sheriff-core": "^0.20.0",
     "concurrently": "^9.2.5",
