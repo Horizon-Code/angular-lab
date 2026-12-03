@@ -7,7 +7,9 @@ public enum OrderIssue {
   PRICE_REQUIRED("price-required"),
   PRICE_NOT_POSITIVE("price-not-positive"),
   PRICE_OFF_TICK("price-off-tick"),
-  POSITION_EXCEEDED("position-exceeded");
+  POSITION_EXCEEDED("position-exceeded"),
+  /** Confirm time only: the preview needs the document accepted and it was not. */
+  CONSENT_REQUIRED("consent-required");
 
   private final String code;
 

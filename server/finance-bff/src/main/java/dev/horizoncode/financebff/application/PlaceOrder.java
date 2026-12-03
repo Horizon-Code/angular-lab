@@ -1,25 +1,41 @@
 package dev.horizoncode.financebff.application;
 
+import dev.horizoncode.financebff.domain.order.PreviewPolicy;
 import dev.horizoncode.financebff.domain.order.RejectionReason;
+import java.time.Clock;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Use case: place the order of a validated preview. Confirming the same preview twice never
- * creates two orders: the preview id is the idempotency key towards the core bank and a unique
- * constraint in storage. (Phase 4 makes the preview single-use, re-validates price, cash and position before placing,
- * and reserves cash for open buys — today only open sells reduce what can be sold.)
+ * Use case: confirm a preview. Atomic and single-use (BR-2): the preview row is locked, so
+ * concurrent confirmations run one after another; the first re-validates (BR-5) and either places
+ * the order or rejects it, using the preview up either way; every later call gets 409 with that
+ * outcome. A confirm-time rejection never creates an order.
  */
 @Service
 public class PlaceOrder {
 
   private final PreviewStorePort previews;
+  private final OrderChecks checks;
   private final CoreBankingGateway coreBank;
   private final CurrentClientPort currentClient;
+  private final PreviewPolicy policy;
+  private final Clock clock;
 
-  public PlaceOrder(PreviewStorePort previews, CoreBankingGateway coreBank, CurrentClientPort currentClient) {
+  public PlaceOrder(
+      PreviewStorePort previews,
+      OrderChecks checks,
+      CoreBankingGateway coreBank,
+      CurrentClientPort currentClient,
+      PreviewPolicy policy,
+      Clock clock) {
     this.previews = previews;
+    this.checks = checks;
     this.coreBank = coreBank;
     this.currentClient = currentClient;
+    this.policy = policy;
+    this.clock = clock;
   }
 
   public sealed interface Result permits Placed, Rejected {}
@@ -33,22 +49,43 @@ public class PlaceOrder {
     EXECUTED
   }
 
-  public Result execute(String previewId) {
+  @Transactional
+  public Result execute(String previewId, boolean consentAccepted) {
     String clientId = currentClient.clientId();
+    Instant now = clock.instant();
     PreviewStorePort.StoredPreview preview =
-        previews.find(clientId, previewId).orElseThrow(() -> new PreviewNotFoundException(previewId));
-    PreviewOrder.Command c = preview.command();
+        PreviewAccess.usable(
+            previews.lockForConfirmation(clientId, previewId).orElseThrow(() -> new PreviewNotFoundException(previewId)),
+            now,
+            policy.retention());
 
-    CoreBankingGateway.Placement placement =
-        coreBank.place(
-            previewId,
-            new CoreBankingGateway.OrderRequest(clientId, c.symbol(), c.side(), c.type(), c.quantity(), c.price()));
-    return switch (placement) {
-      case CoreBankingGateway.NotPlaced notPlaced -> new Rejected(notPlaced.reason());
-      case CoreBankingGateway.Placed placed -> {
-        PreviewStorePort.PlacedOrder order = previews.recordOnce(preview, placed.status());
-        yield new Placed(order.orderId(), order.status());
-      }
-    };
+    // Missing consent is a malformed confirmation: the preview stays usable.
+    if (preview.consentRequired() && !consentAccepted) {
+      throw new ConsentRequiredException();
+    }
+
+    PreviewOrder.Command c = preview.command();
+    Result result =
+        switch (checks.run(clientId, c)) {
+          case OrderChecks.Refused refused -> new Rejected(refused.reason());
+          case OrderChecks.Passed passed -> {
+            if (policy.priceMovedAgainstClient(
+                c.side(), preview.estimatedTotal().amount(), passed.priced().estimatedTotal().amount())) {
+              yield new Rejected(RejectionReason.PRICE_CHANGED);
+            }
+            yield switch (coreBank.place(
+                previewId,
+                new CoreBankingGateway.OrderRequest(clientId, c.symbol(), c.side(), c.type(), c.quantity(), c.price()))) {
+              case CoreBankingGateway.NotPlaced notPlaced -> new Rejected(notPlaced.reason());
+              case CoreBankingGateway.Placed placed ->
+                  new Placed(previews.recordOrder(preview, placed.status(), passed.priced().estimatedTotal(), now), placed.status());
+            };
+          }
+        };
+
+    if (result instanceof Rejected rejected) {
+      previews.markRejected(clientId, previewId, rejected.reason(), now);
+    }
+    return result;
   }
 }

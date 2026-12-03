@@ -27,6 +27,8 @@ public record RejectionDto(
     @com.fasterxml.jackson.annotation.JsonProperty("invalid-price")
     INVALID_PRICE,
     @com.fasterxml.jackson.annotation.JsonProperty("position-exceeded")
-    POSITION_EXCEEDED
+    POSITION_EXCEEDED,
+    @com.fasterxml.jackson.annotation.JsonProperty("price-changed")
+    PRICE_CHANGED
   }
 }

@@ -20,7 +20,7 @@ public sealed interface PlaceOrderResponse permits PlaceOrderResponse.Accepted, 
   }
 
   @Schema(name = "OrderStatus")
-  enum Status {
+  public enum Status {
     open,
     executed
   }

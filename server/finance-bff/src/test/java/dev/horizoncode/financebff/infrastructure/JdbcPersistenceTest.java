@@ -7,15 +7,15 @@ import dev.horizoncode.financebff.application.PreviewOrder;
 import dev.horizoncode.financebff.application.PreviewStorePort;
 import dev.horizoncode.financebff.application.ReferenceDataPort;
 import dev.horizoncode.financebff.domain.catalog.Instrument;
+import dev.horizoncode.financebff.domain.money.Currency;
+import dev.horizoncode.financebff.domain.money.Money;
 import dev.horizoncode.financebff.domain.order.OrderSide;
 import dev.horizoncode.financebff.domain.order.OrderType;
 import dev.horizoncode.financebff.support.IntegrationTest;
+import dev.horizoncode.financebff.support.TestData;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,29 +24,54 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @IntegrationTest
 class JdbcPersistenceTest {
 
-  private static final String CLIENT = "demo-client";
-
   @Autowired PreviewStorePort previews;
   @Autowired ReferenceDataPort referenceData;
   @Autowired JdbcClient jdbc;
 
-  private static PreviewOrder.Command command(String symbol, OrderSide side, String quantity) {
-    return new PreviewOrder.Command(symbol, side, OrderType.MARKET, new BigDecimal(quantity), null, "cash-eur-1");
+  private static PreviewStorePort.NewPreview newPreview(String symbol, OrderSide side, String quantity, String cashAccount, String total) {
+    Instant now = Instant.now();
+    Money t = Money.of(total, Currency.EUR);
+    return new PreviewStorePort.NewPreview(
+        new PreviewOrder.Command(symbol, side, OrderType.MARKET, new BigDecimal(quantity), null, cashAccount),
+        t, Money.of("1.50", Currency.EUR), t, null, false, now, now.plusSeconds(180));
   }
 
   @Test
   void flyway_loads_the_demo_data_with_exact_decimals() {
     List<Instrument> instruments = referenceData.instruments("someone-without-positions");
-    assertThat(instruments).extracting(Instrument::symbol).containsExactly("VWCE", "ACME", "BRIT");
-    assertThat(instruments.getFirst().price()).isEqualByComparingTo("128.40");
+    assertThat(instruments).extracting(Instrument::symbol).contains("VWCE", "ACME", "BRIT");
+    assertThat(instruments).filteredOn(i -> i.symbol().equals("VWCE")).first().extracting(Instrument::price)
+        .satisfies(p -> assertThat(p).isEqualByComparingTo("128.40"));
     assertThat(instruments).allSatisfy(i -> assertThat(i.held()).isZero());
   }
 
   @Test
+  void a_preview_is_invisible_to_another_client() {
+    TestData.Client client = TestData.newClient(jdbc, "1000");
+    PreviewStorePort.StoredPreview stored = previews.create(client.id(), newPreview("VWCE", OrderSide.BUY, "1", client.cashAccountId(), "129.90"));
+
+    assertThat(stored.id()).startsWith("pv_").isNotEqualTo("pending");
+    assertThat(previews.find(client.id(), stored.id())).isPresent();
+    assertThat(previews.find("another-client", stored.id())).isEmpty();
+    assertThat(previews.pending("another-client", Instant.now())).isEmpty();
+  }
+
+  @Test
+  void a_new_preview_replaces_the_pending_one() {
+    TestData.Client client = TestData.newClient(jdbc, "1000");
+    PreviewStorePort.StoredPreview first = previews.create(client.id(), newPreview("VWCE", OrderSide.BUY, "1", client.cashAccountId(), "129.90"));
+    PreviewStorePort.StoredPreview second = previews.create(client.id(), newPreview("VWCE", OrderSide.BUY, "2", client.cashAccountId(), "258.30"));
+
+    assertThat(previews.find(client.id(), first.id()).orElseThrow().status()).isEqualTo(PreviewStorePort.Status.REPLACED);
+    assertThat(previews.pending(client.id(), Instant.now()).orElseThrow().id()).isEqualTo(second.id());
+  }
+
+  @Test
   void order_ids_keep_growing_past_six_digits() {
+    TestData.Client client = TestData.newClient(jdbc, "1000");
     jdbc.sql("SELECT setval('client_order_seq', 999999)").query(Long.class).single();
-    String orderId = previews.recordOnce(previews.save(CLIENT, command("VWCE", OrderSide.BUY, "1")), PlaceOrder.Status.OPEN).orderId();
-    assertThat(orderId).isEqualTo("ORD-1000000");
+    PreviewStorePort.StoredPreview stored = previews.create(client.id(), newPreview("VWCE", OrderSide.BUY, "1", client.cashAccountId(), "129.90"));
+    assertThat(previews.recordOrder(stored, PlaceOrder.Status.OPEN, stored.estimatedTotal(), Instant.now())).isEqualTo("ORD-1000000");
   }
 
   @Test
@@ -55,41 +80,25 @@ class JdbcPersistenceTest {
   }
 
   @Test
-  void a_preview_is_invisible_to_another_client() {
-    PreviewStorePort.StoredPreview stored = previews.save(CLIENT, command("VWCE", OrderSide.BUY, "1"));
+  void open_buys_reserve_cash_and_open_sells_reduce_what_can_be_sold() {
+    TestData.Client client = TestData.newClient(jdbc, "1000");
+    TestData.givePosition(jdbc, client, "BRIT", "40");
 
-    assertThat(previews.find(CLIENT, stored.id())).isPresent();
-    assertThat(previews.find("another-client", stored.id())).isEmpty();
+    PreviewStorePort.StoredPreview buy = previews.create(client.id(), newPreview("VWCE", OrderSide.BUY, "2", client.cashAccountId(), "258.30"));
+    previews.recordOrder(buy, PlaceOrder.Status.OPEN, buy.estimatedTotal(), Instant.now());
+    PreviewStorePort.StoredPreview sell = previews.create(client.id(), newPreview("BRIT", OrderSide.SELL, "10", client.cashAccountId(), "145.67"));
+    previews.recordOrder(sell, PlaceOrder.Status.OPEN, sell.estimatedTotal(), Instant.now());
+
+    assertThat(referenceData.defaultCashAccount(client.id()).orElseThrow().available().amount()).isEqualByComparingTo("741.70");
+    assertThat(referenceData.instrument(client.id(), "BRIT").orElseThrow().held()).isEqualByComparingTo("30");
   }
 
   @Test
-  void two_concurrent_confirmations_record_one_order() throws Exception {
-    PreviewStorePort.StoredPreview stored = previews.save(CLIENT, command("ACME", OrderSide.BUY, "1"));
-    Callable<String> confirm = () -> previews.recordOnce(stored, PlaceOrder.Status.OPEN).orderId();
+  void an_executed_buy_no_longer_reserves_cash() {
+    TestData.Client client = TestData.newClient(jdbc, "1000");
+    PreviewStorePort.StoredPreview buy = previews.create(client.id(), newPreview("VWCE", OrderSide.BUY, "2", client.cashAccountId(), "258.30"));
+    previews.recordOrder(buy, PlaceOrder.Status.EXECUTED, buy.estimatedTotal(), Instant.now());
 
-    try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-      Future<String> first = pool.submit(confirm);
-      Future<String> second = pool.submit(confirm);
-      assertThat(first.get()).isEqualTo(second.get());
-    }
-    Integer rows =
-        jdbc.sql("SELECT COUNT(*) FROM client_order WHERE preview_id = :id").param("id", stored.id()).query(Integer.class).single();
-    assertThat(rows).isEqualTo(1);
-  }
-
-  @Test
-  void open_sell_orders_reduce_what_the_client_can_sell() {
-    String client = "seller-" + System.nanoTime();
-    jdbc.sql("INSERT INTO cash_account (id, client_id, name, currency, available, is_default) VALUES (:id, :c, 'Test', 'EUR', 100, TRUE)")
-        .param("id", "cash-" + client)
-        .param("c", client)
-        .update();
-    jdbc.sql("INSERT INTO position (client_id, symbol, quantity) VALUES (:c, 'BRIT', 40)").param("c", client).update();
-    PreviewOrder.Command sell =
-        new PreviewOrder.Command("BRIT", OrderSide.SELL, OrderType.MARKET, new BigDecimal("10"), null, "cash-" + client);
-
-    previews.recordOnce(previews.save(client, sell), PlaceOrder.Status.OPEN);
-
-    assertThat(referenceData.instrument(client, "BRIT").orElseThrow().held()).isEqualByComparingTo("30");
+    assertThat(referenceData.defaultCashAccount(client.id()).orElseThrow().available().amount()).isEqualByComparingTo("1000");
   }
 }

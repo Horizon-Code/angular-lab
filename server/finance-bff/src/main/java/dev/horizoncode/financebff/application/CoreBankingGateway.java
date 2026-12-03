@@ -4,6 +4,7 @@ import dev.horizoncode.financebff.domain.order.OrderSide;
 import dev.horizoncode.financebff.domain.order.OrderType;
 import dev.horizoncode.financebff.domain.order.RejectionReason;
 import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * Port to the core bank: the system that really executes orders. In this lab it does not exist; a
@@ -16,6 +17,9 @@ public interface CoreBankingGateway {
 
   /** Sends the order. {@code idempotencyKey} makes a retried call place nothing new. */
   Placement place(String idempotencyKey, OrderRequest order);
+
+  /** When the instrument's current trading session closes (no preview outlives it, BR-4). */
+  Instant sessionClose(String symbol, Instant now);
 
   record OrderRequest(
       String clientId, String symbol, OrderSide side, OrderType type, BigDecimal quantity, BigDecimal price) {}

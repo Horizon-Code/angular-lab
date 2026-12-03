@@ -18,7 +18,7 @@ export class FinanceApi {
   private readonly http = inject(HttpClient);
 
   preview(draft: OrderDraftRequest): Observable<PreviewResponse> {
-    return this.http.post<PreviewResponse>(`${FINANCE_API}/orders/preview`, draft);
+    return this.http.post<PreviewResponse>(`${FINANCE_API}/orders/previews`, draft);
   }
 
   placeOrder(request: PlaceOrderRequest): Observable<PlaceOrderResponse> {
