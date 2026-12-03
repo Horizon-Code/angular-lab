@@ -212,7 +212,7 @@ class PreviewLifecycleTest {
     String symbol = TestData.newInstrument(jdbc, "100.00");
     // 10 × 100.00 = 1,000.00 + fee 1.50 = 1,001.50; tolerance 1 % = 10.015
     String id = previewId(symbol, "buy", "market", "10", null);
-    TestData.setPrice(jdbc, symbol, "101.05"); // 1,010.50 + 1.01 = 1,011.51 → +10.01
+    TestData.setPrice(jdbc, symbol, "101.00"); // 1,010.00 + 1.50 (minimum fee) = 1,011.50 → +10.00
     confirmIt(id).andExpect(jsonPath("$.outcome").value("accepted"));
   }
 
@@ -220,7 +220,7 @@ class PreviewLifecycleTest {
   void a_price_rise_above_the_tolerance_is_refused_and_uses_the_preview() throws Exception {
     String symbol = TestData.newInstrument(jdbc, "100.00");
     String id = previewId(symbol, "buy", "market", "10", null);
-    TestData.setPrice(jdbc, symbol, "101.06"); // 1,010.60 + 1.01 = 1,011.61 → +10.11
+    TestData.setPrice(jdbc, symbol, "101.01"); // 1,010.10 + 1.50 = 1,011.60 → +10.10
     confirmIt(id).andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("rejected"))
         .andExpect(jsonPath("$.reason").value("price-changed"));
     confirmIt(id).andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("price-changed"));
