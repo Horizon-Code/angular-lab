@@ -280,6 +280,7 @@ describe('TicketPage — creating the preview (T-9)', () => {
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toEqual(LIMIT_USD_DRAFT);
     expect(ctx.text()).toContain('Checking your order with the bank…');
+    expect(document.activeElement?.textContent).toBe('Buy or sell'); // not lost with the pressed button
     create.flush(previewOk(USD_LIMIT_PREVIEW));
     await ctx.settle();
 

@@ -344,6 +344,7 @@ describe('ReviewPage — confirmation (T-10)', () => {
     await settle();
     expect(text()).toContain(PLACE_ERROR_TEXT);
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe(PLACE_ERROR_TEXT);
     // Only Try again: going back and reviewing again could place a second order.
     expect(button('Confirm order')).toBeUndefined();
     expect(button('Back to ticket')).toBeUndefined();
@@ -437,6 +438,7 @@ describe('ReviewPage — confirmation (T-10)', () => {
     await settle();
     expect(first.cancelled).toBe(true);
     expect(text()).toContain(PLACE_ERROR_TEXT);
+    expect(document.activeElement?.textContent).toBe(PLACE_ERROR_TEXT);
 
     button('Try again')!.click();
     await settle();
@@ -504,4 +506,48 @@ describe('ReviewPage — back to the ticket (BR-6 exception)', () => {
     expect(button('Continue')).toBeDefined();
     expect(el.querySelector('form')).toBeNull();
   });
+
+  const leaveAfterConfirm: [string, (ctx: Awaited<ReturnType<typeof setup>>) => Promise<void>][] = [
+    ['while the confirmation is in flight', async () => undefined],
+    [
+      'after the confirmation failed',
+      async ({ http, text, settle }) => {
+        http.expectOne(ORDERS).flush(PROBLEM_SERVER_ERROR, { status: 500, statusText: 'Server Error' });
+        await settle();
+        expect(text()).toContain(PLACE_ERROR_TEXT);
+      },
+    ],
+  ];
+  it.each(leaveAfterConfirm)(
+    "BR-2 / BR-6: the browser's back button %s keeps no draft: the ticket runs the pending check instead",
+    async (_when, afterConfirm) => {
+      const ctx = await setup();
+      const { http, el, text, router, button, settle, go, answerReview, answerTicket } = ctx;
+      router.setUpLocationChangeListener();
+      await go('/');
+      await answerTicket(true);
+      await go(REVIEW_URL);
+      await answerReview((req) => req.flush(USD_LIMIT_PREVIEW));
+      button('Confirm order')!.click();
+      await settle();
+      await afterConfirm(ctx);
+
+      TestBed.inject(Location).back(); // the browser's back button
+      await settle();
+      expect(router.url).toBe('/');
+      // Leaving cancels a confirmation still in flight; the server may already have placed it.
+      http.match(ORDERS).forEach((req) => expect(req.cancelled).toBe(true));
+      expect(text()).toContain('Checking for an order in progress…');
+      expect(el.querySelector('form')).toBeNull();
+
+      // Not placed: the server still offers A, and the client chooses again.
+      http.expectOne(`${PREVIEWS}/pending`).flush(USD_LIMIT_PREVIEW);
+      http.expectOne('/api/finance/instruments').flush(INSTRUMENTS);
+      http.expectOne('/api/finance/cash-account').flush(CASH_ACCOUNT);
+      http.expectOne('/api/finance/rates').flush(RATES);
+      await settle();
+      expect(text()).toContain('You have an order waiting for confirmation');
+      expect(el.querySelector('form')).toBeNull();
+    },
+  );
 });

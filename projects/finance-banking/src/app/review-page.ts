@@ -65,7 +65,8 @@ type Placing = 'idle' | 'busy' | 'failed';
         </section>
       }
       @case ('review') {
-        <p class="steps" data-focus tabindex="-1">Step {{ v.position.number }} of {{ v.position.total }}: {{ stepText[v.step] }}</p>
+        <!-- After a placing failure focus goes to the error, not back to the step indicator. -->
+        <p class="steps" tabindex="-1" [attr.data-focus]="placing() === 'failed' ? null : ''">Step {{ v.position.number }} of {{ v.position.total }}: {{ stepText[v.step] }}</p>
         @let p = v.preview;
         @if (v.step === 'review') {
           <dl class="rows card">
@@ -305,12 +306,17 @@ export class ReviewPage {
     }
   }
 
-  /** The draft the ticket shows when the client goes back: the reviewed one, or the one the server returned with a rejection or expiry. */
+  /**
+   * The draft the ticket shows when the client goes back: the reviewed one (only while nothing was sent),
+   * or the one the server returned with a rejection or expiry.
+   */
   private draftToKeep(): OrderDraftRequest | undefined {
     const view = this.view();
     switch (view.kind) {
       case 'review':
-        return view.preview.draft;
+        // Once Confirm order was pressed the order may already be placed: keep nothing, so the
+        // ticket runs the pending check (it offers this preview again only if it is still pending).
+        return this.placing() === 'idle' ? view.preview.draft : undefined;
       case 'rejected':
       case 'expired':
         return view.draft;

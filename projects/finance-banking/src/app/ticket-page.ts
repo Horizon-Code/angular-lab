@@ -226,6 +226,8 @@ export class TicketPage {
   protected createPreview(): void {
     const draft = this.draft();
     if (!draft || this.creation().kind === 'creating') return;
+    // The pressed button disappears while the bank checks the order: keep keyboard focus on the page heading.
+    this.heading().nativeElement.focus();
     this.creation.set({ kind: 'creating' });
     this.api
       .createPreview(draft)

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { OrderDraftRequest } from '@lab/finance-data-access';
-import type { UrlTree } from '@angular/router';
+import { PRIMARY_OUTLET, type UrlSegmentGroup, type UrlTree } from '@angular/router';
 
 /**
  * The banking product's in-memory state for the current visit (spec
@@ -31,8 +31,17 @@ export class OrderFlow {
     const left = this.left;
     this.left = null;
     if (!left || !previousUrl) return null;
-    const segments = previousUrl.toString().split(/[?#]/)[0].split('/').map(decodeURIComponent);
+    const segments = primaryPath(previousUrl);
     const review = segments.lastIndexOf('review');
     return review !== -1 && segments[review + 1] === left.previewId ? left.draft : null;
   }
+}
+
+/** The decoded path segments of the primary outlet, from the root down. */
+function primaryPath(url: UrlTree): string[] {
+  const paths: string[] = [];
+  for (let group: UrlSegmentGroup | undefined = url.root; group; group = group.children[PRIMARY_OUTLET]) {
+    paths.push(...group.segments.map((segment) => segment.path));
+  }
+  return paths;
 }
