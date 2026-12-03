@@ -90,8 +90,9 @@ export function previewIdOf(page: Page): string {
 export async function setScenario(page: Page, scenario: string | null): Promise<void> {
   await page.evaluate((name) => {
     const url = new URL(location.href);
-    if (name) url.searchParams.set('scenario', name);
-    else url.searchParams.delete('scenario');
+    // The app remembers the last ?scenario= for the page's lifetime (so in-app navigation keeps it);
+    // "no scenario" is therefore spelled 'accepted', the server's normal behaviour.
+    url.searchParams.set('scenario', name ?? 'accepted');
     history.replaceState(history.state, '', url);
   }, scenario);
 }
