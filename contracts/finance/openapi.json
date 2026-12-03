@@ -121,12 +121,17 @@
       },
       "PlaceOrderRequest": {
         "properties": {
+          "consentAccepted": {
+            "description": "True when the client accepted the document the preview asked for.",
+            "type": "boolean"
+          },
           "previewId": {
             "minLength": 1,
+            "pattern": "[A-Za-z0-9_-]{1,64}",
             "type": "string"
           }
         },
-        "required": ["previewId"],
+        "required": ["consentAccepted", "previewId"],
         "type": "object"
       },
       "PlaceOrderResponse": {
@@ -139,14 +144,30 @@
           }
         ]
       },
-      "PreviewOk": {
+      "Preview": {
         "properties": {
           "consentRequired": {
             "type": "boolean"
           },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OrderDraftRequest"
+          },
           "estimatedTotal": {
             "$ref": "#/components/schemas/Money",
             "description": "Estimated total in the cash account's currency, fees included."
+          },
+          "estimatedValue": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Order value in the cash account's currency."
+          },
+          "expiresAt": {
+            "description": "After this instant the preview can no longer be confirmed.",
+            "format": "date-time",
+            "type": "string"
           },
           "fees": {
             "$ref": "#/components/schemas/Money"
@@ -155,16 +176,83 @@
             "description": "1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match.",
             "type": "number"
           },
+          "instrumentName": {
+            "type": "string"
+          },
+          "previewId": {
+            "description": "Opaque, single-use id of the stored preview.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consentRequired",
+          "createdAt",
+          "draft",
+          "estimatedTotal",
+          "estimatedValue",
+          "expiresAt",
+          "fees",
+          "instrumentName",
+          "previewId"
+        ],
+        "type": "object"
+      },
+      "PreviewOk": {
+        "properties": {
+          "consentRequired": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OrderDraftRequest"
+          },
+          "estimatedTotal": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Estimated total in the cash account's currency, fees included."
+          },
+          "estimatedValue": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Order value in the cash account's currency."
+          },
+          "expiresAt": {
+            "description": "After this instant the preview can no longer be confirmed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fees": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "fxRate": {
+            "description": "1 unit of the trading currency's major currency (GBP for GBp) in the cash account's currency, 6 decimals. Absent when they match.",
+            "type": "number"
+          },
+          "instrumentName": {
+            "type": "string"
+          },
           "outcome": {
             "enum": ["ok"],
             "type": "string"
           },
           "previewId": {
-            "description": "Opaque id of the stored preview. Confirming it twice returns the same order.",
+            "description": "Opaque, single-use id of the stored preview.",
             "type": "string"
           }
         },
-        "required": ["consentRequired", "estimatedTotal", "fees", "outcome", "previewId"],
+        "required": [
+          "consentRequired",
+          "createdAt",
+          "draft",
+          "estimatedTotal",
+          "estimatedValue",
+          "expiresAt",
+          "fees",
+          "instrumentName",
+          "outcome",
+          "previewId"
+        ],
         "type": "object"
       },
       "PreviewResponse": {
@@ -183,11 +271,15 @@
           "detail": {
             "type": "string"
           },
+          "draft": {
+            "$ref": "#/components/schemas/OrderDraftRequest",
+            "description": "409 and 410 (owner only): the draft, so the ticket can be refilled."
+          },
           "instance": {
             "type": "string"
           },
           "issues": {
-            "description": "Only for an invalid order draft: what is wrong with it.",
+            "description": "Only for an invalid order draft or a missing consent: what is wrong.",
             "items": {
               "enum": [
                 "quantity-not-positive",
@@ -195,11 +287,32 @@
                 "price-required",
                 "price-not-positive",
                 "price-off-tick",
-                "position-exceeded"
+                "position-exceeded",
+                "consent-required"
               ],
               "type": "string"
             },
             "type": "array"
+          },
+          "orderId": {
+            "description": "409 when the preview placed an order.",
+            "type": "string"
+          },
+          "orderStatus": {
+            "description": "409 when the preview placed an order.",
+            "enum": ["open", "executed"],
+            "type": "string"
+          },
+          "reason": {
+            "description": "409 when the preview was rejected at confirmation.",
+            "enum": [
+              "insufficient-funds",
+              "market-closed",
+              "invalid-price",
+              "position-exceeded",
+              "price-changed"
+            ],
+            "type": "string"
           },
           "status": {
             "format": "int32",
@@ -209,6 +322,7 @@
             "type": "string"
           },
           "type": {
+            "description": "/problems/invalid-draft · /problems/malformed-request · /problems/preview-not-found · /problems/preview-already-used · /problems/preview-expired · /problems/server-error",
             "type": "string"
           }
         },
@@ -223,7 +337,13 @@
             "type": "string"
           },
           "reason": {
-            "enum": ["insufficient-funds", "market-closed", "invalid-price", "position-exceeded"],
+            "enum": [
+              "insufficient-funds",
+              "market-closed",
+              "invalid-price",
+              "position-exceeded",
+              "price-changed"
+            ],
             "type": "string"
           }
         },
@@ -318,7 +438,7 @@
                 }
               }
             },
-            "description": "The order was placed, or the bank rejected it with a reason."
+            "description": "The order was placed, or the bank rejected it with a reason (the preview is used either way)."
           },
           "400": {
             "content": {
@@ -328,7 +448,7 @@
                 }
               }
             },
-            "description": "Malformed request."
+            "description": "Malformed request, or the required consent was not accepted (issues: consent-required)."
           },
           "404": {
             "content": {
@@ -339,12 +459,32 @@
               }
             },
             "description": "No such preview for this client."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Already confirmed: the body replays the first decision."
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Expired: the body carries the draft."
           }
         },
         "tags": ["finance-controller"]
       }
     },
-    "/api/finance/orders/preview": {
+    "/api/finance/orders/previews": {
       "post": {
         "operationId": "preview",
         "requestBody": {
@@ -366,7 +506,7 @@
                 }
               }
             },
-            "description": "The bank's preview, or a business rejection with a reason."
+            "description": "The stored preview (it replaces the client's pending one), or a business rejection with a reason."
           },
           "400": {
             "content": {
@@ -377,6 +517,136 @@
               }
             },
             "description": "Malformed draft: unknown instrument or cash account, or a quantity the client should have blocked (see issues)."
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/orders/previews/pending": {
+      "get": {
+        "operationId": "pending",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "The client's pending preview."
+          },
+          "204": {
+            "description": "Nothing pending."
+          }
+        },
+        "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/orders/previews/{previewId}": {
+      "delete": {
+        "operationId": "discard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "previewId",
+            "required": true,
+            "schema": {
+              "pattern": "[A-Za-z0-9_-]{1,64}",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Discarded (or it had already expired)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown, someone else's, discarded or replaced."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Already confirmed."
+          }
+        },
+        "tags": ["finance-controller"]
+      },
+      "get": {
+        "operationId": "preview_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "previewId",
+            "required": true,
+            "schema": {
+              "pattern": "[A-Za-z0-9_-]{1,64}",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "The preview."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Malformed id."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown, someone else's, discarded or replaced."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Already confirmed: the body replays the first decision and the draft."
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Expired: the body carries the draft."
           }
         },
         "tags": ["finance-controller"]

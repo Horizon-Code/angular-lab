@@ -21,6 +21,8 @@ export type CashAccount = Schemas['CashAccount'];
 export type OrderDraftRequest = Schemas['OrderDraftRequest'];
 export type PreviewResponse = Schemas['PreviewResponse'];
 export type PreviewOk = Schemas['PreviewOk'];
+/** A stored preview as its owner sees it (GET by id, pending check). */
+export type Preview = Schemas['Preview'];
 export type Rejection = Schemas['Rejection'];
 export type RejectionReason = Rejection['reason'];
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];

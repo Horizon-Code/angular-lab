@@ -121,9 +121,13 @@ class FaultInjectionFilter extends OncePerRequestFilter {
   }
 
   private static void fail(HttpServletResponse response, int status) throws IOException {
+    if (!response.isCommitted()) {
+      response.resetBuffer();
+    }
     response.setStatus(status);
     response.setContentType("application/problem+json");
-    response.getWriter().write(PROBLEM_500.replace("500", String.valueOf(status)));
+    // Output stream, not writer: after a swallowed response the stream may already be in use.
+    response.getOutputStream().write(PROBLEM_500.replace("500", String.valueOf(status)).getBytes(StandardCharsets.UTF_8));
   }
 
   private static void sleep(Duration delay) {
