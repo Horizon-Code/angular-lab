@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class PreviewPolicyTest {
 
   private static final PreviewPolicy POLICY =
-      new PreviewPolicy(Duration.ofMinutes(3), null, new BigDecimal("0.001"), Duration.ofHours(24));
+      new PreviewPolicy(Duration.ofMinutes(3), null, new BigDecimal("0.01"), Duration.ofHours(24));
   private static final Instant NOW = Instant.parse("2026-12-03T10:00:00Z");
   private static final Instant CLOSE = Instant.parse("2026-12-03T16:30:00Z");
 
@@ -44,16 +44,16 @@ class PreviewPolicyTest {
 
   @Test
   void price_tolerance_boundary_for_a_buy() {
-    // previewed 1,000.00; 0.1 % = 1.00
-    assertThat(POLICY.priceMovedAgainstClient(OrderSide.BUY, new BigDecimal("1000.00"), new BigDecimal("1001.00"))).isFalse();
-    assertThat(POLICY.priceMovedAgainstClient(OrderSide.BUY, new BigDecimal("1000.00"), new BigDecimal("1001.01"))).isTrue();
+    // previewed 1,000.00; 1 % = 10.00
+    assertThat(POLICY.priceMovedAgainstClient(OrderSide.BUY, new BigDecimal("1000.00"), new BigDecimal("1010.00"))).isFalse();
+    assertThat(POLICY.priceMovedAgainstClient(OrderSide.BUY, new BigDecimal("1000.00"), new BigDecimal("1010.01"))).isTrue();
     assertThat(POLICY.priceMovedAgainstClient(OrderSide.BUY, new BigDecimal("1000.00"), new BigDecimal("900.00"))).isFalse();
   }
 
   @Test
   void for_a_sell_receiving_less_is_the_adverse_move() {
-    assertThat(POLICY.priceMovedAgainstClient(OrderSide.SELL, new BigDecimal("1000.00"), new BigDecimal("999.00"))).isFalse();
-    assertThat(POLICY.priceMovedAgainstClient(OrderSide.SELL, new BigDecimal("1000.00"), new BigDecimal("998.99"))).isTrue();
+    assertThat(POLICY.priceMovedAgainstClient(OrderSide.SELL, new BigDecimal("1000.00"), new BigDecimal("990.00"))).isFalse();
+    assertThat(POLICY.priceMovedAgainstClient(OrderSide.SELL, new BigDecimal("1000.00"), new BigDecimal("989.99"))).isTrue();
     assertThat(POLICY.priceMovedAgainstClient(OrderSide.SELL, new BigDecimal("1000.00"), new BigDecimal("1100.00"))).isFalse();
   }
 }

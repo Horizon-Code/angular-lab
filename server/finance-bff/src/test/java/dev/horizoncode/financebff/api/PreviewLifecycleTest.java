@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Spec banking-review-server-preview, "Server obligations without a UI": single use, owner, expiry,
- * replacement, re-validation (0.1 % price tolerance) and cash reservations. Each test has its own
+ * replacement, re-validation (1 % price tolerance) and cash reservations. Each test has its own
  * client and, where prices move, its own instrument.
  */
 @IntegrationTest
@@ -210,9 +210,9 @@ class PreviewLifecycleTest {
   @Test
   void a_price_rise_of_exactly_the_tolerance_is_accepted() throws Exception {
     String symbol = TestData.newInstrument(jdbc, "100.00");
-    // 10 × 100.00 = 1,000.00 + fee 1.50 = 1,001.50; tolerance 0.1 % = 1.0015
+    // 10 × 100.00 = 1,000.00 + fee 1.50 = 1,001.50; tolerance 1 % = 10.015
     String id = previewId(symbol, "buy", "market", "10", null);
-    TestData.setPrice(jdbc, symbol, "100.10"); // 1,001.00 + 1.50 = 1,002.50 → +1.00
+    TestData.setPrice(jdbc, symbol, "101.05"); // 1,010.50 + 1.01 = 1,011.51 → +10.01
     confirmIt(id).andExpect(jsonPath("$.outcome").value("accepted"));
   }
 
@@ -220,7 +220,7 @@ class PreviewLifecycleTest {
   void a_price_rise_above_the_tolerance_is_refused_and_uses_the_preview() throws Exception {
     String symbol = TestData.newInstrument(jdbc, "100.00");
     String id = previewId(symbol, "buy", "market", "10", null);
-    TestData.setPrice(jdbc, symbol, "100.11"); // 1,001.10 + 1.50 = 1,002.60 → +1.10
+    TestData.setPrice(jdbc, symbol, "101.06"); // 1,010.60 + 1.01 = 1,011.61 → +10.11
     confirmIt(id).andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("rejected"))
         .andExpect(jsonPath("$.reason").value("price-changed"));
     confirmIt(id).andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("price-changed"));

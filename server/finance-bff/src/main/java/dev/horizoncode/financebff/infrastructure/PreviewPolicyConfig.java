@@ -21,7 +21,7 @@ class PreviewPolicyConfig {
     return new PreviewPolicy(
         p.marketTtl() == null ? Duration.ofMinutes(3) : p.marketTtl(),
         p.limitTtl(),
-        p.priceTolerance() == null ? new BigDecimal("0.001") : p.priceTolerance(),
+        p.priceTolerance() == null ? new BigDecimal("0.01") : p.priceTolerance(),
         p.retention() == null ? Duration.ofHours(24) : p.retention());
   }
 }

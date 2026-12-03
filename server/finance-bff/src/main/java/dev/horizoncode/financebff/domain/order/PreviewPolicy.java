@@ -11,7 +11,7 @@ import java.util.Objects;
  * @param marketTtl how long a market-order preview lives: 2–5 minutes (default 3)
  * @param limitTtl optional cap for limit/stop previews; null means "until the session closes"
  * @param priceTolerance how far the re-priced total may move against the client before the
- *     confirmation is refused (0.001 = 0.1 %, decided by Rubén on 3 Dec 2026)
+ *     confirmation is refused (0.01 = 1 %, decided by Rubén on 3 Dec 2026)
  * @param retention how long the outcome of a used or expired preview is remembered (409/410)
  */
 public record PreviewPolicy(Duration marketTtl, Duration limitTtl, BigDecimal priceTolerance, Duration retention) {
