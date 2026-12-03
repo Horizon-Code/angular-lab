@@ -1,17 +1,20 @@
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { Routes } from '@angular/router';
-import { forwardLabScenario } from '@lab/finance-data-access';
-import { TicketPage } from './ticket-page';
+import { financeRequestTimeout, forwardLabScenario } from '@lab/finance-data-access';
+import { OrderFlow } from './order-flow';
+import { orderRoutes } from './order.routes';
 
 /**
  * Level 3 — Banking product, exposed to the Finance shell as `./routes`.
  * The product owns its backend wiring: its HTTP client is provided here, so the
- * hosts know nothing about banking's API. Calls go to /api/finance (finance-bff).
+ * hosts know nothing about banking's API. Calls go to /api/finance (finance-bff)
+ * and give up after 15 s (BR-12). `OrderFlow` is the product's in-memory state
+ * for the visit; nothing is shared with the hosts.
  */
 export const routes: Routes = [
   {
     path: '',
-    providers: [provideHttpClient(withFetch(), withInterceptors([forwardLabScenario]))],
-    children: [{ path: '', component: TicketPage, title: 'Banking · Angular Lab' }],
+    providers: [provideHttpClient(withFetch(), withInterceptors([forwardLabScenario, financeRequestTimeout])), OrderFlow],
+    children: orderRoutes,
   },
 ];
