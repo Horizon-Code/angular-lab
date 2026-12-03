@@ -207,7 +207,7 @@ test.describe('Concurrency and failures at confirmation', () => {
     await expect(page).toHaveURL(TICKET_URL);
     // The pending check ran and offers the (still pending) preview; the draft is not restored into a form.
     await expect(resumeHeading(page)).toBeVisible();
-    await expect(page.getByText(new RegExp(`^Buy 2 ${INSTRUMENT_NAME.VWCE.replace(/[()]/g, '\\$&')}, market order\\.`))).toBeVisible();
+    await expect(page.locator('p', { hasText: `Buy 2 ${INSTRUMENT_NAME.VWCE}, market order.` })).toBeVisible();
     await expect(ticketForm(page).reviewOrder).toHaveCount(0);
     await expect(ticketForm(page).quantity).toHaveCount(0);
     expect(checks.length).toBeGreaterThanOrEqual(1);

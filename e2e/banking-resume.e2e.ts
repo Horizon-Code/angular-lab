@@ -131,7 +131,8 @@ test.describe('Reload and resuming', () => {
     const fresh = await context.newPage();
     await fresh.goto(TICKET);
     await expect(resumeHeading(fresh)).toBeVisible();
-    await expect(fresh.getByText(new RegExp(`^Buy 4 ${escapeRegExp(INSTRUMENT_NAME.BRIT)}, market order\\.`))).toBeVisible();
+    // Substring match on the paragraph: an anchored RegExp never matched this text in CI (see sensor log).
+    await expect(fresh.locator('p', { hasText: `Buy 4 ${INSTRUMENT_NAME.BRIT}, market order.` })).toBeVisible();
     await expect(fresh.getByText(new RegExp(escapeRegExp(INSTRUMENT_NAME.VWCE)))).toHaveCount(0);
     await buttons(fresh).continue.click();
     await expect(fresh).toHaveURL(REVIEW_URL);

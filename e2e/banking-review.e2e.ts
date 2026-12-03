@@ -90,7 +90,7 @@ test.describe('Review', () => {
     // by the component test (ticket-page.spec.ts).
     await openTicket(page);
     await fillTicket(page, { symbol: 'VWCE', type: 'market', quantity: 50 }); // 6,420 EUR > 5,000 EUR demo cash
-    await expect(page.getByText(/^Your cash looks about [\d.,]+ EUR short\. You can still continue/)).toBeVisible();
+    await expect(page.locator('p.warning', { hasText: 'You can still continue' })).toContainText(/Your cash looks about [\d.,]+ EUR short\./);
     const form = ticketForm(page);
     await expect(form.reviewOrder).toBeEnabled();
     const creation = page.waitForRequest((r) => isPreviewCreation(r));
