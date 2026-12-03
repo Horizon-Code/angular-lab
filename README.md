@@ -85,7 +85,7 @@ server/
 infra/keycloak/       local/CI identity provider realm (demo users only)
 docs/learn/           one short study sheet per concept introduced
 .claude/agents/       spec-writer, implementer, reviewer, tester (from the factory)
-.factory/             pinned copy of the factory (v0.2, commit 2909d2d): house rules, workflow, knowledge, hooks, sensors
+.factory/             pinned copy of the factory (main at aeb2785, after v0.3): house rules, workflow, knowledge, hooks, sensors
 docs/domain/          finance rules the agents read (project knowledge, not factory knowledge)
 specs/                one spec per feature, written before the code
 ```

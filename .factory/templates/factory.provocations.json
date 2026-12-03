@@ -108,6 +108,16 @@
       "append": "declare namespace localStorage { const getItem: (k: string) => string }\nexport const provoked = localStorage.getItem('limit');",
       "sensor": "npm run --silent lint",
       "expect": "limit\\.ts[\\s\\S]*Ambient declarations are not allowed"
+    },
+    {
+      "id": "domain-imports-test-code",
+      "universal": "domain-has-no-framework",
+      "rule": "Domain code never imports specs or test helpers",
+      "origin": "factory \u00b7 universal 2 (requested by angular-lab)",
+      "file": "libs/alpha/domain/src/lib/line-total.ts",
+      "append": "import { fixture } from './line-total.spec';\nexport const provoked = fixture;",
+      "sensor": "npm run --silent lint",
+      "expect": "line-total\\.ts[\\s\\S]*is test code"
     }
   ]
 }

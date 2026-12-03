@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     "./eslint-domain": "./eslint-domain.mjs",
-    "./provoke": "./provoke.mjs"
+    "./provoke": "./provoke.mjs",
+    "./eslint-micro-frontends": "./eslint-micro-frontends.mjs",
+    "./shared-versions": "./shared-versions.mjs",
+    "./smoke-levels.config": "./smoke-levels.config.mjs"
   }
 }

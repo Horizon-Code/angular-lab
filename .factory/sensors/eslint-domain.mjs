@@ -64,12 +64,14 @@ export const domainImportsRule = {
       notApproved: "'{{name}}' is not on the domain's approved list (factory.domain.json → allowedImports). Add it there only if the business rule truly needs it.",
       dynamic: 'Dynamic import or require with a computed module name. The domain imports only static, reviewable modules.',
       nodeModules: "'{{name}}' reaches into node_modules by path. Import packages by name, from the approved list.",
+      testCode: "'{{name}}' is test code. Domain code never imports specs or test helpers; that would be a back door around these rules.",
     },
   },
   create(context) {
     const allowed = context.options[0]?.allowed ?? [];
     const check = (node, name) => {
       if (name.includes('node_modules')) return context.report({ node, messageId: 'nodeModules', data: { name } });
+      if (/\.(spec|test)(\.|$)/.test(name)) return context.report({ node, messageId: 'testCode', data: { name } });
       if (name.startsWith('.') || name.startsWith('/')) return;
       if (matchesAny(name, FRAMEWORK_IMPORTS)) context.report({ node, messageId: 'framework', data: { name } });
       else if (!matchesAny(name, allowed)) context.report({ node, messageId: 'notApproved', data: { name } });
@@ -127,6 +129,8 @@ export function domainPurity({ parser, root = process.cwd(), declaration = readD
     {
       name: 'factory/domain-purity',
       files: declaration.domainPaths,
+      // Tests of the domain may use test tooling; they are not domain code.
+      ignores: ['**/*.{spec,test}.{ts,tsx,mts,cts}'],
       languageOptions: { parser, sourceType: 'module' },
       // No eslint-disable comments inside the domain: an agent must not switch the sensor off.
       linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' },

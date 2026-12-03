@@ -21,8 +21,10 @@ House deltas on top of the official guidance:
 
 ## Architecture
 
-- Micro-frontends are loaded with Native Federation. Respect the level rules in [knowledge/angular/micro-frontends.md](knowledge/angular/micro-frontends.md): a micro never imports another micro's code, only shared libraries.
-- Business rules live in `libs/<domain>/domain` as pure, framework-free TypeScript with unit tests. Components call them; they do not re-implement them.
+- Before creating, moving or connecting libraries, read the project's architecture boundaries (`docs/architecture-boundaries.md`, linked from its `AGENTS.md`). Sheriff enforces them.
+- Micro-frontends are loaded with Native Federation. When a task touches federation, load the `hierarchical-micro-frontends` skill (summary in [knowledge/angular/micro-frontends.md](knowledge/angular/micro-frontends.md)): a micro never imports another micro's code, only shared libraries.
+- Business rules live in `libs/<domain>/domain` as pure, framework-free TypeScript with unit tests ([domain purity](knowledge/angular/domain-purity.md), enforced by a lint). Components call them; they do not re-implement them.
+- Never edit the sensors that judge your work (checks, lint and architecture configs, provocations); if one seems wrong, stop and say so.
 - UI components come from the shared design system (`libs/shared/ui`). Do not create one-off styled buttons, inputs or dialogs.
 - The `libs/*` paths in this file and in `knowledge/` are the factory's default layout. A target repository that uses other names maps them in its own `AGENTS.md`.
 
@@ -43,6 +45,7 @@ House deltas on top of the official guidance:
 ## Tests
 
 - Unit tests (Vitest) for domain functions and component logic; E2E tests (Playwright) for every acceptance criterion in the spec.
+- Failure scenarios are provoked the way the target repository's `AGENTS.md` declares (section "Failure scenarios"); see [knowledge/angular/testing.md](knowledge/angular/testing.md). Do not assume a mock API.
 - Test names describe behaviour: `shows an error with retry when the quote request fails`.
 - No snapshot tests for logic.
 

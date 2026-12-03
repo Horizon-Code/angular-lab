@@ -1,0 +1,26 @@
+{
+  "$comment": "Layer-4 declarations (angular-agent-factory). versionStrategy (exact | semver-major), packageJsonFiles (one per independently built app) and shared: shared-versions sensor. sourcePaths, storageWrappers (files allowed to touch storage), shellPaths (root shell code), platformEventPrefixes: micro-frontend lint.",
+  "versionStrategy": "exact",
+  "packageJsonFiles": [
+    "package.json"
+  ],
+  "shared": [
+    "@angular/core",
+    "@angular/common",
+    "@angular/router",
+    "rxjs"
+  ],
+  "sourcePaths": [
+    "projects/**/*.ts",
+    "libs/**/*.ts"
+  ],
+  "storageWrappers": [
+    "libs/shared/util/src/lib/owned-storage.ts"
+  ],
+  "shellPaths": [
+    "projects/shell/src/**/*.ts"
+  ],
+  "platformEventPrefixes": [
+    "shell:"
+  ]
+}

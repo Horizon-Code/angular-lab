@@ -9,6 +9,7 @@
 // (Asked the factory to make the spec exclusion its default.)
 import tseslint from 'typescript-eslint';
 import { domainPurity } from './.factory/sensors/eslint-domain.mjs';
+import { microFrontendRules } from './.factory/sensors/eslint-micro-frontends.mjs';
 
 const TESTS = ['**/*.spec.ts'];
 const DOMAIN = ['libs/*/domain/src/**/*.ts'];
@@ -29,6 +30,8 @@ const noSpecImports = {
 
 export default [
   { ignores: ['dist/**', '.angular/**', 'node_modules/**', 'server/**', '.factory/**', '.claude/**', '.agents/**'] },
+  // Layer 4 (state between micro-frontends): storage ownership, the root shell ignores domain events. Before domainPurity.
+  ...microFrontendRules({ parser: tseslint.parser, root: import.meta.dirname }),
   ...domainPurity({ parser: tseslint.parser, root: import.meta.dirname }).map((c) => ({ ...c, ignores: [...(c.ignores ?? []), ...TESTS] })),
   {
     files: DOMAIN,

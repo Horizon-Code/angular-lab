@@ -78,6 +78,15 @@ export const config: SheriffConfig = {
 
     // EXAMPLE — area isolation: an area sees itself and shared code, never another area.
     'area:*': ({ from, toTags }) => toTags.includes(from) || toTags.includes('area:shared'),
+    //
+    // EXAMPLE variant — if you add product tags ('product:<area>-<product>') for code that belongs
+    // to one product only, the rule above lets any module of the area import it. Require the
+    // importer to carry every product tag of the imported module instead (as angular-lab does):
+    //   'area:*': ({ from, fromTags, toTags }) =>
+    //     (toTags.includes(from) || toTags.includes('area:shared')) &&
+    //     toTags.filter((t) => t.startsWith('product:')).every((t) => fromTags.includes(t)),
+    //   'product:*': ({ from, toTags }) => toTags.includes(from) || !toTags.some((t) => t.startsWith('product:')),
+    // and add a provocation: another product (or the area shell) importing that product's code.
 
     // EXAMPLE — layers inside an area.
     'type:feature': ['type:ui', 'type:domain', 'type:data-access', 'type:util', 'type:contracts'],
