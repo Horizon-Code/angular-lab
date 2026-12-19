@@ -28,6 +28,13 @@ export type RejectionReason = Rejection['reason'];
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];
 export type PlaceOrderResponse = Schemas['PlaceOrderResponse'];
 export type HealthResponse = Schemas['HealthResponse'];
+/** A placed order as the server returns it (spec banking-orders). Prices in `tradingCurrency`; totals and fees in the cash account's. */
+export type Order = Schemas['Order'];
+export type PlacedOrderStatus = Order['status'];
+/** `PATCH /orders/{orderId}`: the new TOTAL quantity, the price only when it changes, the version last read. */
+export type OrderModification = Schemas['OrderModification'];
+/** `POST /orders/{orderId}/cancellation`: the version last read. */
+export type OrderCancellation = Schemas['OrderCancellation'];
 /** Every error body (RFC 9457). `issues` only on an invalid order draft. */
 export type Problem = Schemas['Problem'];
 
@@ -43,6 +50,9 @@ export type ContractChecks = [
   Assert<Same<Instrument['currency'], Currency>>,
   Assert<Same<OrderDraftRequest['side'], OrderSide>>,
   Assert<Same<OrderDraftRequest['type'], OrderType>>,
+  Assert<Same<Order['side'], OrderSide>>,
+  Assert<Same<Order['type'], OrderType>>,
+  Assert<Same<Order['tradingCurrency'], Currency>>,
   // The server adds one confirm-time issue the draft validator never produces.
   Assert<Same<NonNullable<Problem['issues']>[number], OrderIssue | 'consent-required'>>,
   // The rates the server sends can be used wherever the domain expects a RateTable.
