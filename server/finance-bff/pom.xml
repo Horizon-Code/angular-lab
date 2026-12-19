@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- Versions checked on 2026-12-01 on their official sites (spring.io, archunit.org); the CI build confirms they resolve. -->
+  <!-- Versions checked on 2026-12-01 (Spring Boot 4.2.0 still the latest on 2026-12-19) on their official sites (spring.io, archunit.org); the CI build confirms they resolve. -->
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
@@ -55,6 +55,21 @@
       <scope>runtime</scope>
     </dependency>
     <dependency>
+      <!-- Phase 5: the BFF signs the user in (OIDC, code flow + PKCE), keeps the tokens server-side and
+           gives the browser only an HttpOnly session cookie. -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+    </dependency>
+    <dependency>
+      <!-- Sessions live in PostgreSQL, not in one JVM: any replica (blue or green) can serve any user. -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-session-jdbc</artifactId>
+    </dependency>
+    <dependency>
       <!-- Publishes the OpenAPI document: the single source of truth of the /api/finance contract. -->
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
@@ -64,6 +79,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

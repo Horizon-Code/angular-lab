@@ -60,7 +60,9 @@ public class PreviewOrder {
       case OrderChecks.Refused refused -> new Rejected(refused.reason());
       case OrderChecks.Passed passed -> {
         Instant now = clock.instant();
-        Instant expiresAt = policy.expiresAt(command.type(), now, coreBank.sessionClose(command.symbol(), now));
+        Instant byPolicy = policy.expiresAt(command.type(), now, coreBank.sessionClose(command.symbol(), now));
+        // Never longer than the user's session: a preview must not be confirmable by a session that no longer exists.
+        Instant expiresAt = currentClient.sessionEndsAt().filter(end -> end.isBefore(byPolicy)).orElse(byPolicy);
         PreviewStorePort.StoredPreview stored =
             previews.create(
                 clientId,
