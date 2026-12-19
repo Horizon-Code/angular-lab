@@ -4,7 +4,6 @@ import static dev.horizoncode.financebff.support.TestData.confirm;
 import static dev.horizoncode.financebff.support.TestData.draft;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,8 +32,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Plan phase 5: without a session nothing can be seen or created; a user never reads another user's
@@ -50,7 +47,6 @@ class SignInAndSessionTest {
   private static final String PREVIEWS = API + "/orders/previews";
 
   @Autowired MockMvc mvc;
-  @Autowired WebApplicationContext context;
   @Autowired JdbcClient jdbc;
   @Autowired MutableClock clock;
 
@@ -176,28 +172,8 @@ class SignInAndSessionTest {
     mvc.perform(get(PREVIEWS + "/" + id).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.previewId").value(id));
   }
 
-  // ── CSRF ──
-
-  @Test
-  void changesNeedTheCsrfTokenFromTheCookie() throws Exception {
-    // A MockMvc without the test defaults: no CSRF token unless the request carries the real one.
-    MockMvc browser = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    RequestPostProcessor user = newSignedInClient("5000");
-    String body = draft("VWCE", "buy", "market", "1", null, lastAccount);
-
-    browser.perform(post(PREVIEWS).with(user).contentType(MediaType.APPLICATION_JSON).content(body))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.type").value("/problems/forbidden"));
-
-    String setCookie = setCookie(browser.perform(get(API + "/session")).andReturn(), "FINANCE_XSRF");
-    assertThat(setCookie).as("the page must read it").doesNotContainIgnoringCase("HttpOnly").contains("Path=/;");
-    Cookie xsrf = new Cookie("FINANCE_XSRF", cookieValue(setCookie));
-
-    browser.perform(post(PREVIEWS).with(user).cookie(xsrf).header("X-FINANCE-XSRF", "not-the-token").contentType(MediaType.APPLICATION_JSON).content(body))
-        .andExpect(status().isForbidden());
-    browser.perform(post(PREVIEWS).with(user).cookie(xsrf).header("X-FINANCE-XSRF", xsrf.getValue()).contentType(MediaType.APPLICATION_JSON).content(body))
-        .andExpect(status().isOk());
-  }
+  // CSRF: see CsrfOverRealHttpTest (spring-security-test's csrf() swaps the filter's token store
+  // for the whole shared context, so the real cookie can only be observed in a context of its own).
 
   // ── Signing in and out ──
 
