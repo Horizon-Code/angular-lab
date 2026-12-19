@@ -28,18 +28,14 @@ export type OrderIssue =
 export function validateOrder(draft: OrderDraft): readonly OrderIssue[] {
   const issues: OrderIssue[] = [];
 
-  if (!(draft.quantity > 0)) {
-    issues.push('quantity-not-positive');
-  } else if (!Number.isInteger(draft.quantity)) {
-    issues.push('quantity-not-whole');
-  }
+  const quantity = quantityIssue(draft.quantity);
+  if (quantity) issues.push(quantity);
 
   if (draft.type !== 'market') {
-    if (draft.price === undefined) {
-      issues.push('price-required');
-    } else if (!(draft.price > 0)) {
-      issues.push('price-not-positive');
-    } else if (!isOnTick(draft.price, draft.tickSize)) {
+    const price = priceIssue(draft.price);
+    if (price) {
+      issues.push(price);
+    } else if (!isOnTick(draft.price!, draft.tickSize)) {
       issues.push('price-off-tick');
     }
   }
@@ -49,6 +45,20 @@ export function validateOrder(draft: OrderDraft): readonly OrderIssue[] {
   }
 
   return issues;
+}
+
+/** The quantity rule: a whole number of shares greater than zero. A missing quantity is not greater than zero. */
+export function quantityIssue(quantity: number | null | undefined): 'quantity-not-positive' | 'quantity-not-whole' | null {
+  if (quantity === null || quantity === undefined || !(quantity > 0)) return 'quantity-not-positive';
+  if (!Number.isInteger(quantity)) return 'quantity-not-whole';
+  return null;
+}
+
+/** The price rule of limit and stop orders (tick size apart): present and greater than zero. */
+export function priceIssue(price: number | null | undefined): 'price-required' | 'price-not-positive' | null {
+  if (price === null || price === undefined) return 'price-required';
+  if (!(price > 0)) return 'price-not-positive';
+  return null;
 }
 
 function isOnTick(price: number, tickSize: number): boolean {
