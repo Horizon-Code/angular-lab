@@ -15,6 +15,9 @@ public class TestClient implements CurrentClientPort {
   private static final ThreadLocal<String> CURRENT = ThreadLocal.withInitial(() -> "demo-client");
   private static final ThreadLocal<Instant> SESSION_ENDS_AT = new ThreadLocal<>();
 
+  /** For tests over real HTTP, where requests run on the server's threads, not the test's. */
+  private static volatile boolean sessionOnEveryThread;
+
   private final CurrentClientPort session;
 
   public TestClient(CurrentClientPort session) {
@@ -30,12 +33,18 @@ public class TestClient implements CurrentClientPort {
     CURRENT.set(SESSION);
   }
 
+  /** Real resolution on every thread (Tomcat's included) until {@link #reset()}. */
+  public static void useSessionOnEveryThread() {
+    sessionOnEveryThread = true;
+  }
+
   /** Pretend the current session ends at this instant. */
   public static void sessionEndsAt(Instant end) {
     SESSION_ENDS_AT.set(end);
   }
 
   public static void reset() {
+    sessionOnEveryThread = false;
     CURRENT.remove();
     SESSION_ENDS_AT.remove();
   }
@@ -43,7 +52,7 @@ public class TestClient implements CurrentClientPort {
   @Override
   public String clientId() {
     String current = CURRENT.get();
-    return SESSION.equals(current) ? session.clientId() : current;
+    return sessionOnEveryThread || SESSION.equals(current) ? session.clientId() : current;
   }
 
   @Override
@@ -52,6 +61,6 @@ public class TestClient implements CurrentClientPort {
     if (end != null) {
       return Optional.of(end);
     }
-    return SESSION.equals(CURRENT.get()) ? session.sessionEndsAt() : Optional.empty();
+    return sessionOnEveryThread || SESSION.equals(CURRENT.get()) ? session.sessionEndsAt() : Optional.empty();
   }
 }

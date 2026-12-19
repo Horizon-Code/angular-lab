@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import dev.horizoncode.financebff.support.MutableClock;
+import dev.horizoncode.financebff.support.TestClient;
 import dev.horizoncode.financebff.support.TestData;
 import dev.horizoncode.financebff.support.TestLogin;
 import dev.horizoncode.financebff.support.TestcontainersConfiguration;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -63,9 +65,15 @@ class SecurityOverRealHttpTest {
 
   private final HttpClient http = HttpClient.newHttpClient();
 
+  @BeforeEach
+  void resolveClientsFromTheSession() {
+    TestClient.useSessionOnEveryThread();
+  }
+
   @AfterEach
-  void resetClock() {
+  void reset() {
     clock.reset();
+    TestClient.reset();
   }
 
   private URI uri(String path) {
