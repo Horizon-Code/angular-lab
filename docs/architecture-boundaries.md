@@ -17,7 +17,7 @@
 | Area | Owns | May use |
 |---|---|---|
 | `shared` | design system and remote loading (`libs/shared/ui`); utilities and contracts when they exist | only `shared` |
-| `finance` | `finance-shell`, `finance-banking`, `libs/finance/domain` (rules shared by the industry), future `libs/finance/security` | itself and `shared` |
+| `finance` | `finance-shell`, `finance-banking`, `libs/finance/domain` (rules shared by the industry), `libs/finance/security` (the finance session) | itself and `shared` |
 | product `finance-banking` | the banking app, its API client `libs/finance/data-access`, its test fixtures, a future `libs/finance/banking-domain` | itself, its area and `shared` |
 
 ## Library types and how they depend
@@ -41,6 +41,7 @@ A new library outside the patterns already declared in `sheriff.config.ts` (e.g.
 
 | Decision | Who / when | Why |
 |---|---|---|
+| `libs/finance/security` tagged `area:finance`, `type:security`; provocation "the root shell imports finance security" | Rubén, 19 Dec 2026 (phase 5) | The rule above, made executable: Sheriff refuses the import, and a test proves `FinanceSession` is not a root service |
 | Each industry has its own authentication; industries never share a token. The session lives in the industry shell (level 2), not in the root | Rubén, design session 21–22 Nov 2026 | With one federation runtime, a global security service would be a single instance for every industry |
 | Permission table: design and utilities → everyone; platform and contracts → everyone; an area's security and domain → that area; a product's domain and API client → that product; an app → nobody | Rubén, design session 21–22 Nov 2026 | Industries and products can evolve and deploy without breaking each other |
 | The finance API client belongs to the banking product; crypto will have its own | Rubén, 2 Dec 2026 | Each product deploys its backend contract without touching the other |
