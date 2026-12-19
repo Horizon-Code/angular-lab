@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * E2E suite for the banking order flow (specs/banking-review.md AC-1 – AC-4,
+ * E2E suite for the finance session (phase 5) and the banking order flow (specs/banking-review.md AC-1 – AC-4,
  * specs/banking-review-server-preview.md AC-5 – AC-29), run against the REAL
  * stack. Nothing is mocked in the browser except network failures
  * (`route.abort()`), as AGENTS.md "Failure scenarios" declares.
@@ -39,6 +39,9 @@ export default defineConfig({
     // "Valid until {HH:mm}" is shown in the browser's time zone; the tests compute it in the same zone.
     timezoneId: 'Europe/Madrid',
     locale: 'en-US',
+    // Every test starts signed in as ana (global setup signs in through Keycloak once).
+    // e2e/finance-session.e2e.ts starts from a clean browser where it needs to.
+    storageState: 'dist/e2e/.auth/ana.json',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });

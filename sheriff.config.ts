@@ -42,6 +42,9 @@ export const config: SheriffConfig = {
     'libs/<area>/domain/src': ['area:<area>', 'type:domain', 'runtime:prod'],
     // A product's own business rules, when it needs some (none yet). Area names have no hyphens.
     'libs/<area>/<product>-domain/src': ['area:<area>', 'product:<area>-<product>', 'type:domain', 'runtime:prod'],
+    // An industry's session (phase 5): owned by the industry, used by its shell and its products only.
+    // Approved by Rubén, 19 Dec 2026.
+    'libs/<area>/security/src': ['area:<area>', 'type:security', 'runtime:prod'],
     // The finance API client belongs to the banking product (lab table: "a product's API client → only that product").
     'libs/finance/data-access/src': ['area:finance', 'product:finance-banking', 'type:data-access', 'runtime:prod'],
   },
