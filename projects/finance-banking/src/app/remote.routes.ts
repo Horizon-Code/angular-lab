@@ -1,7 +1,7 @@
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { Routes } from '@angular/router';
 import { FinanceApi, financeRequestTimeout, forwardLabScenario } from '@lab/finance-data-access';
-import { financeSessionExpired, financeXsrf } from '@lab/finance-security';
+import { financeSessionExpired, financeXsrf, provideFinanceXsrfToken } from '@lab/finance-security';
 import { OrderFlow } from './order-flow';
 import { orderRoutes } from './order.routes';
 
@@ -20,6 +20,7 @@ export const routes: Routes = [
     path: '',
     providers: [
       provideHttpClient(withFetch(), financeXsrf, withInterceptors([forwardLabScenario, financeRequestTimeout, financeSessionExpired])),
+      provideFinanceXsrfToken(),
       FinanceApi,
       OrderFlow,
     ],

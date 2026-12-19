@@ -1,16 +1,41 @@
-import { HttpClient, withXsrfConfiguration } from '@angular/common/http';
-import { DestroyRef, DOCUMENT, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { HttpClient, HttpXsrfTokenExtractor, withXsrfConfiguration } from '@angular/common/http';
+import { DestroyRef, DOCUMENT, inject, Injectable, InjectionToken, Provider, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 /** The finance industry's API. Its session cookie (FINANCE_SESSION) is HttpOnly and only sent here. */
 export const FINANCE_SESSION_API = '/api/finance';
+
+const FINANCE_XSRF_COOKIE = 'FINANCE_XSRF';
 
 /**
  * Finance's CSRF token: the server sets the FINANCE_XSRF cookie; Angular copies it into the
  * X-FINANCE-XSRF header of every change to a relative URL. Each industry has its own names, so
  * one industry's token never travels to another's API.
  */
-export const financeXsrf = withXsrfConfiguration({ cookieName: 'FINANCE_XSRF', headerName: 'X-FINANCE-XSRF' });
+export const financeXsrf = withXsrfConfiguration({ cookieName: FINANCE_XSRF_COOKIE, headerName: 'X-FINANCE-XSRF' });
+
+/**
+ * Reads finance's CSRF cookie. Needed next to `financeXsrf` in every HttpClient provided below the
+ * root: Angular's token extractor is a ROOT service, so it reads the ROOT injector's cookie name
+ * ("XSRF-TOKEN") and ignores a cookie name configured in a child injector. Without this, the header
+ * name is finance's but the token is missing, and every change is refused with 403 (found by the
+ * E2E suite, 19 Dec 2026).
+ */
+@Injectable()
+class FinanceXsrfTokenExtractor extends HttpXsrfTokenExtractor {
+  private readonly document = inject(DOCUMENT);
+
+  override getToken(): string | null {
+    const prefix = `${FINANCE_XSRF_COOKIE}=`;
+    const cookie = (this.document.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(prefix));
+    return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null;
+  }
+}
+
+/** Provide next to an HttpClient that uses `financeXsrf`. */
+export function provideFinanceXsrfToken(): Provider {
+  return { provide: HttpXsrfTokenExtractor, useClass: FinanceXsrfTokenExtractor };
+}
 
 export interface FinanceUser {
   readonly name: string;

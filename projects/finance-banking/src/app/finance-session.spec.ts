@@ -1,8 +1,9 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
-import { FINANCE_NAVIGATE, FinanceSession, financeSessionExpired, requireFinanceSession } from '@lab/finance-security';
+import { FINANCE_NAVIGATE, FinanceSession, financeSessionExpired, financeXsrf, provideFinanceXsrfToken, requireFinanceSession } from '@lab/finance-security';
 import { firstValueFrom } from 'rxjs';
 
 /**
@@ -115,5 +116,26 @@ describe('finance session', () => {
 
     expect(session.signOutFailed()).toBe(true);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('sends finance\'s CSRF token from an HttpClient below the root (regression: the root token extractor ignored finance\'s cookie name)', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
+    // The shape of the federated app: the root (shell) has a plain HttpClient; finance's lives in a child injector.
+    const finance = createEnvironmentInjector(
+      [provideHttpClient(financeXsrf), provideHttpClientTesting(), provideFinanceXsrfToken()],
+      TestBed.inject(EnvironmentInjector),
+    );
+    document.cookie = 'XSRF-TOKEN=someone-elses; path=/';
+    document.cookie = 'FINANCE_XSRF=finance-token; path=/';
+    try {
+      finance.get(HttpClient).post('/api/finance/orders/previews', {}).subscribe();
+      const sent = finance.get(HttpTestingController).expectOne('/api/finance/orders/previews');
+      expect(sent.request.headers.get('X-FINANCE-XSRF')).toBe('finance-token');
+      sent.flush({});
+    } finally {
+      document.cookie = 'XSRF-TOKEN=; path=/; max-age=0';
+      document.cookie = 'FINANCE_XSRF=; path=/; max-age=0';
+      finance.destroy();
+    }
   });
 });
