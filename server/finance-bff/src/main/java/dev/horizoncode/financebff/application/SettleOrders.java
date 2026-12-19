@@ -20,9 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
  * so every read sees the same state a running bank would have produced by now.
  *
  * <p>Accounting per execution, in the cash account's currency: a buy takes the executed value from
- * cash and adds to the position; a sell does the opposite. The fee is charged once, on the first
- * execution, on the whole order at the executed price (same fee rule as the preview). An open buy
- * keeps reserving only the share of its estimate still to execute.
+ * cash and adds to the position; a sell does the opposite. The fee is charged per
+ * execution as it happens: the fee on everything executed so far (0.1 %, minimum 1.50, charged once)
+ * minus what was already charged, so a cancelled remainder costs no fee (Rubén, 19 Dec 2026: "as
+ * close to reality as possible"). An open buy keeps reserving the share of its estimate still to
+ * execute, fee share included: cautious, it never lets the client overspend.
  */
 @Service
 public class SettleOrders {
@@ -64,16 +66,19 @@ public class SettleOrders {
       BigDecimal delta = executed.subtract(order.filledQuantity());
       Currency account = order.estimatedTotal().currency();
       Money value = rates.convert(Money.of(instrument.price().multiply(delta), instrument.currency()), account).round2();
-      Money fee =
-          order.filledQuantity().signum() == 0
-              ? Fees.orderFee(rates.convert(Money.of(instrument.price().multiply(order.quantity()), instrument.currency()), account).round2())
-              : Money.of(BigDecimal.ZERO, account);
-      Money cashDelta =
-          order.side() == OrderSide.BUY ? negate(value.plus(fee)) : value.minus(fee);
-      BigDecimal positionDelta = order.side() == OrderSide.BUY ? delta : delta.negate();
       BigDecimal previous = order.averageFillPrice() == null ? BigDecimal.ZERO : order.averageFillPrice();
       BigDecimal average =
           previous.multiply(order.filledQuantity()).add(instrument.price().multiply(delta)).divide(executed, 6, RoundingMode.HALF_UP);
+      // The fee follows what executed, as a broker charges it: the fee on everything executed so far
+      // (0.1 %, minimum 1.50 once) minus what was already charged. A cancelled rest costs nothing.
+      Money executedValue =
+          rates.convert(Money.of(average.multiply(executed), instrument.currency()), account).round2();
+      Money fee = Fees.orderFee(executedValue).minus(order.feesCharged()).round2();
+      if (fee.isNegative()) {
+        fee = Money.of(BigDecimal.ZERO, account);
+      }
+      Money cashDelta = order.side() == OrderSide.BUY ? negate(value.plus(fee)) : value.minus(fee);
+      BigDecimal positionDelta = order.side() == OrderSide.BUY ? delta : delta.negate();
       OrderStatus status = executed.compareTo(order.quantity()) == 0 ? OrderStatus.EXECUTED : OrderStatus.PARTIALLY_EXECUTED;
       orders.recordExecution(order, executed, status, average, cashDelta.round2(), fee, positionDelta, now);
     }

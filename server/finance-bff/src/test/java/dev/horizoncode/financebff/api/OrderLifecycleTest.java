@@ -342,6 +342,26 @@ class OrderLifecycleTest {
   }
 
   @Test
+  void theFeeFollowsWhatExecutedSoACancelledRestCostsNoFee() throws Exception {
+    String id = place("buy", "limit", "40", "100"); // estimate 4,000 + 4.00 fee
+    after(Duration.ofSeconds(5)); // 20 execute: 2,000 → fee 2.00
+    order(id).andExpect(jsonPath("$.feesCharged.amount").value(2.0));
+    assertThat(cash()).isEqualByComparingTo("2998.00");
+
+    cancel(id, version(id)).andExpect(status().isOk());
+    after(Duration.ofMinutes(5));
+    order(id).andExpect(jsonPath("$.feesCharged.amount").value(2.0));
+    assertThat(cash()).as("no fee for the 20 that never executed").isEqualByComparingTo("2998.00");
+  }
+
+  @Test
+  void theMinimumFeeIsChargedOnceAcrossExecutions() throws Exception {
+    String id = place("buy", "limit", "4", "100");
+    after(Duration.ofSeconds(65));
+    order(id).andExpect(jsonPath("$.status").value("executed")).andExpect(jsonPath("$.feesCharged.amount").value(1.5));
+  }
+
+  @Test
   void anExecutedOrderCannotBeCancelled() throws Exception {
     String id = place("buy", "market", "1", null);
     after(Duration.ofSeconds(5));
