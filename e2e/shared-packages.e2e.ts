@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import levels from '../factory.levels.json';
 
 /**
  * One copy of each shared package across the three levels (factory.levels.json "sharedPackages").
@@ -12,7 +12,7 @@ interface Levels {
   readonly sharedPackages: readonly { readonly name: string; readonly pattern: string }[];
 }
 
-const cfg = JSON.parse(readFileSync('factory.levels.json', 'utf8')) as Levels;
+const cfg: Levels = levels;
 
 test('one copy of each shared package across all three levels (script and fetch)', async ({ page }) => {
   const loaded = new Set<string>();
