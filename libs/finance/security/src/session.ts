@@ -65,7 +65,10 @@ export function financeSignInUrl(returnTo: string): string {
   return `${FINANCE_SESSION_API}/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
-/** A full-page navigation (sign-in and sign-out leave the app). Tests replace it. */
+/**
+ * A full-page navigation (sign-in and sign-out leave the app). Tests replace it. Root-provided on
+ * purpose: it holds no state and no session, it only wraps `location.assign`.
+ */
 export const FINANCE_NAVIGATE = new InjectionToken<(url: string) => void>('FINANCE_NAVIGATE', {
   providedIn: 'root',
   factory: () => {

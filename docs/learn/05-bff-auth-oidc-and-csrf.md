@@ -9,7 +9,7 @@ browser ── FINANCE_SESSION (HttpOnly) ──> /api/finance ──> finance-b
         <── FINANCE_XSRF (readable) ─────                     └── session in PostgreSQL (Spring Session)
 ```
 
-The browser never sees an access token or a refresh token. It holds one opaque cookie that only means "this session" to the BFF.
+The browser never sees an access token or a refresh token. It holds one opaque cookie that only means "this session" to the BFF. The one exception: to sign out at the provider, the page gets a URL that carries the ID token as `id_token_hint` (standard OIDC RP-initiated logout); it identifies the user, it grants no access to any API.
 
 ## Why a BFF and not tokens in the SPA
 
@@ -62,7 +62,7 @@ A cookie is sent automatically, so another site could make the browser send a re
 
 ## Lifetimes
 
-- Idle: 30 minutes. Absolute: 8 hours from sign-in, however active the user is (`lab.session.max-lifetime`).
+- Idle: 30 minutes. Absolute: 8 hours from sign-in, however active the user is (`lab.session.max-lifetime`). A signed-in session with no recorded sign-in time is ended too: a future sign-in path cannot forget the limit.
 - A preview never outlives the session: its expiry is the earlier of its own rule (3 minutes at market) and the end of the session.
 
 ## Sessions in the database
@@ -74,9 +74,16 @@ Sessions live in PostgreSQL (Spring Session JDBC), not in one JVM's memory. Two 
 - Locally and in CI: Keycloak in docker-compose, realm `lab`, demo users `ana` and `ben`. The browser reaches it as `localhost:8180` and the BFF as `keycloak:8180`. Tokens always carry the browser-facing issuer, so the BFF sets the endpoints one by one instead of discovering them.
 - In Azure: Microsoft Entra ID, same code, other endpoints and a secret injected from outside (gate G2). A new provider is a new row in `client_login`, not a change to the bank's data.
 
+## Known limits (written down, not done)
+
+- The CSRF token is not tied to the session: the server only checks that cookie and header match. Someone controlling a sibling subdomain could plant the cookie. With a real domain: `__Host-` prefix on the cookie, or a token signed with the session id.
+- A tab that missed the sign-out broadcast (e.g. banking alone on another port) gets a 403 on its next change, not a sign-in prompt.
+- 401/403 and the session cookie are not yet declared in the OpenAPI contract (no security scheme).
+- The demo users' links (`client_login`) live in a regular migration; before a public deployment they move to a demo-only migration.
+
 ## Interview questions this answers
 
-- "Where do you keep tokens in an SPA?" Nowhere in the browser: BFF, HttpOnly cookie, tokens server-side.
+- "Where do you keep tokens in an SPA?" No access or refresh token in the browser: BFF, HttpOnly cookie, tokens server-side (the ID token only travels as `id_token_hint` at sign-out).
 - "Why PKCE if you have a client secret?" A stolen code is useless without the verifier.
 - "Why Lax and not Strict?" The redirect back from the provider is cross-site.
 - "How do you stop CSRF with cookies?" Double-submit token in a header, plus SameSite.

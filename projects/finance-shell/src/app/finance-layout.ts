@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FinanceSession } from '@lab/finance-security';
 import { LabButton } from '@lab/shared-ui';
@@ -15,7 +15,7 @@ import { LabButton } from '@lab/shared-ui';
     @let state = session.state();
     @if (state.status === 'signed-out') {
       <section class="signed-out" role="status">
-        <h2>You are signed out of Finance</h2>
+        <h2 #signedOutHeading tabindex="-1">You are signed out of Finance</h2>
         @if (state.elsewhere) {
           <p>You signed out in another tab.</p>
         }
@@ -60,6 +60,12 @@ export class FinanceLayout {
   protected readonly session = inject(FinanceSession);
   private readonly router = inject(Router);
   protected readonly signingOut = signal(false);
+  private readonly signedOutHeading = viewChild<ElementRef<HTMLElement>>('signedOutHeading');
+
+  constructor() {
+    // Signed out in another tab: the focused element just disappeared; move focus to what replaced it.
+    afterRenderEffect(() => this.signedOutHeading()?.nativeElement.focus());
+  }
 
   protected signIn(): void {
     this.session.signIn(this.router.url);
