@@ -5,7 +5,10 @@ import {
   CashAccount,
   FINANCE_API,
   Instrument,
+  Order,
+  OrderCancellation,
   OrderDraftRequest,
+  OrderModification,
   PlaceOrderResponse,
   Preview,
   PreviewResponse,
@@ -23,12 +26,15 @@ import {
   previewProblem,
   PreviewRead,
 } from './preview-outcomes';
+import { cancellationProblem, modificationProblem, OrderCancellationOutcome, OrderChange, OrderRead, orderReadProblem } from './order-outcomes';
 
 const PREVIEWS = `${FINANCE_API}/orders/previews`;
 
 const statusOf = (error: unknown): number => (error instanceof HttpErrorResponse ? error.status : 0);
 const bodyOf = (error: unknown): unknown => (error instanceof HttpErrorResponse ? error.error : undefined);
 const previewUrl = (previewId: string) => `${PREVIEWS}/${encodeURIComponent(previewId)}`;
+const ORDERS = `${FINANCE_API}/orders`;
+const orderUrl = (orderId: string) => `${ORDERS}/${encodeURIComponent(orderId)}`;
 
 /**
  * Commands against the finance API. Reads are exposed as resources (see
@@ -69,6 +75,27 @@ export class FinanceApi {
     return this.http.post<PlaceOrderResponse>(`${FINANCE_API}/orders`, { previewId, consentAccepted }).pipe(
       map((response) => confirmed(response, draft)),
       catchError((error: unknown) => of(confirmationProblem(statusOf(error), bodyOf(error), draft))),
+    );
+  }
+
+  /**
+   * BO-4, BO-6: modifies a placed order. `request` carries the new total, the
+   * price only when it changes, and the version on screen. Safe to resend
+   * unchanged (BO-11): if the first request was applied, the version moved and
+   * the server answers 409 with the order as it is now.
+   */
+  modifyOrder(orderId: string, request: OrderModification): Observable<OrderChange> {
+    return this.http.patch<Order>(orderUrl(orderId), request).pipe(
+      map((order): OrderChange => ({ kind: 'changed', order })),
+      catchError((error: unknown) => of(modificationProblem(statusOf(error), bodyOf(error)))),
+    );
+  }
+
+  /** BO-9 – BO-11: cancels what is left of a placed order, at the version on screen. Safe to resend unchanged. */
+  cancelOrder(orderId: string, request: OrderCancellation): Observable<OrderCancellationOutcome> {
+    return this.http.post<Order>(`${orderUrl(orderId)}/cancellation`, request).pipe(
+      map((order): OrderCancellationOutcome => ({ kind: 'changed', order })),
+      catchError((error: unknown) => of(cancellationProblem(statusOf(error), bodyOf(error)))),
     );
   }
 }
@@ -169,5 +196,58 @@ export function injectInstruments() {
     instruments: computed(() => (instruments.hasValue() ? instruments.value() : undefined)),
     failed: computed(() => instruments.status() === 'error'),
     reload: () => instruments.reload(),
+  };
+}
+
+/** The order list (BO-1, BO-2): loading, error, empty (200 `[]`), or the orders in the server's order. */
+export type OrdersState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'empty' }
+  | { readonly status: 'ready'; readonly orders: readonly Order[] };
+
+/**
+ * Reads the client's orders (`GET /orders`). Must run in an injection context.
+ * BO-1: read on every entry (a new view asks again) and on `reload()`; never
+ * cached, stored or polled. While a reload runs the state is `loading`.
+ */
+export function injectOrders() {
+  const orders = httpResource<Order[]>(() => ORDERS);
+
+  const state = computed<OrdersState>(() => {
+    if (orders.status() === 'error') return { status: 'error' };
+    if (orders.isLoading() || !orders.hasValue()) return { status: 'loading' };
+    const list = orders.value();
+    return list.length === 0 ? { status: 'empty' } : { status: 'ready', orders: list };
+  });
+
+  return { state, reload: () => orders.reload() };
+}
+
+/** Reading one order: loading, or what the server answered (see `OrderRead`). */
+export type OrderReadState = { readonly kind: 'loading' } | OrderRead;
+
+/**
+ * Reads one placed order by its reference (`GET /orders/{orderId}`). Must run
+ * in an injection context. Re-reads when the reference changes and on
+ * `reload()`. `replace(order)` puts an order the server returned after a change
+ * on screen in place of the one read (BO-6: replaced entirely, never merged).
+ */
+export function injectOrder(orderId: () => string | undefined) {
+  const order = httpResource<Order>(() => {
+    const id = orderId();
+    return id ? orderUrl(id) : undefined;
+  });
+
+  const state = computed<OrderReadState>(() => {
+    if (order.status() === 'error') return orderReadProblem(statusOf(order.error()));
+    if (order.isLoading() || !order.hasValue()) return { kind: 'loading' };
+    return { kind: 'ready', order: order.value() };
+  });
+
+  return {
+    state,
+    reload: () => order.reload(),
+    replace: (current: Order) => order.set(current),
   };
 }

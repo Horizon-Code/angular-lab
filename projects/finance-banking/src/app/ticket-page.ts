@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FinanceApi, injectPendingPreview, injectTicketData, OrderDraftRequest, Preview, RejectionReason } from '@lab/finance-data-access';
 import { LabButton } from '@lab/shared-ui';
 import { focusOnChange } from './focus-on-change';
@@ -31,9 +31,11 @@ type Discarding = 'idle' | 'busy' | 'failed';
  */
 @Component({
   selector: 'banking-ticket-page',
-  imports: [DatePipe, LabButton, MoneyPipe, OrderRejected, OrderTicket],
+  imports: [DatePipe, LabButton, MoneyPipe, OrderRejected, OrderTicket, RouterLink],
   template: `
     <h1 #heading tabindex="-1" [attr.data-focus]="formShown() ? '' : null">Buy or sell</h1>
+    <!-- Spec banking-orders, entry points: in every state of the ticket. -->
+    <p class="orders-link"><a routerLink="orders">Your orders</a></p>
     @switch (entry()) {
       @case ('checking') {
         <p class="state" role="status">Checking for an order in progress…</p>
@@ -126,6 +128,7 @@ type Discarding = 'idle' | 'busy' | 'failed';
   styles: `
     h1 { margin: 0 0 .25rem; }
     h1:focus, [data-focus]:focus { outline: none; }
+    .orders-link { margin: 0 0 .75rem; }
     h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
     .state { color: var(--lab-muted); max-width: 28rem; }
     .error { border: 1px solid var(--lab-border); border-radius: 12px; padding: 1rem 1.25rem; color: var(--lab-ink); }
