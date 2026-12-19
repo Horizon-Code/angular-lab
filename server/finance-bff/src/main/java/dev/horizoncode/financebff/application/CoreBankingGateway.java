@@ -18,11 +18,19 @@ public interface CoreBankingGateway {
   /** Sends the order. {@code idempotencyKey} makes a retried call place nothing new. */
   Placement place(String idempotencyKey, OrderRequest order);
 
+  /**
+   * How much of a placed order the bank has executed by {@code now} (cumulative quantity), given the
+   * instrument's current price. The lab's simulated bank answers deterministically.
+   */
+  BigDecimal executedQuantity(Execution order, BigDecimal marketPrice, Instant now);
+
   /** When the instrument's current trading session closes (no preview outlives it, BR-4). */
   Instant sessionClose(String symbol, Instant now);
 
   record OrderRequest(
       String clientId, String symbol, OrderSide side, OrderType type, BigDecimal quantity, BigDecimal price) {}
+
+  record Execution(String orderId, OrderType type, OrderSide side, BigDecimal quantity, BigDecimal price, Instant placedAt) {}
 
   sealed interface Assessment permits Acceptable, Refused {}
 

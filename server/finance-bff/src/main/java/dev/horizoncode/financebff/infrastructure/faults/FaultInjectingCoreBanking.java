@@ -41,6 +41,11 @@ class FaultInjectingCoreBanking implements CoreBankingGateway {
   }
 
   @Override
+  public java.math.BigDecimal executedQuantity(Execution order, java.math.BigDecimal marketPrice, Instant now) {
+    return delegate.executedQuantity(order, marketPrice, now);
+  }
+
+  @Override
   public Instant sessionClose(String symbol, Instant now) {
     return delegate.sessionClose(symbol, now);
   }

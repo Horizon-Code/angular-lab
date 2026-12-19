@@ -27,10 +27,12 @@ public class OrderChecks {
 
   private final ReferenceDataPort referenceData;
   private final CoreBankingGateway coreBank;
+  private final SettleOrders settle;
 
-  public OrderChecks(ReferenceDataPort referenceData, CoreBankingGateway coreBank) {
+  public OrderChecks(ReferenceDataPort referenceData, CoreBankingGateway coreBank, SettleOrders settle) {
     this.referenceData = referenceData;
     this.coreBank = coreBank;
+    this.settle = settle;
   }
 
   public sealed interface Outcome permits Passed, Refused {}
@@ -45,6 +47,8 @@ public class OrderChecks {
    *     malformed draft (400)
    */
   public Outcome run(String clientId, PreviewOrder.Command command) {
+    // Cash and positions as they are now: the bank may have executed orders since the last read.
+    settle.settle(clientId);
     Instrument instrument =
         referenceData
             .instrument(clientId, command.symbol())

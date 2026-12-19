@@ -1,7 +1,11 @@
 package dev.horizoncode.financebff.api;
 
 import dev.horizoncode.financebff.application.ConsentRequiredException;
+import dev.horizoncode.financebff.application.InvalidAmendmentException;
 import dev.horizoncode.financebff.application.InvalidOrderException;
+import dev.horizoncode.financebff.application.OrderChangedException;
+import dev.horizoncode.financebff.application.OrderNotChangeableException;
+import dev.horizoncode.financebff.application.OrderNotFoundException;
 import dev.horizoncode.financebff.application.NoCashAccountException;
 import dev.horizoncode.financebff.application.NoClientProfileException;
 import dev.horizoncode.financebff.application.PreviewAlreadyUsedException;
@@ -45,6 +49,11 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   static final URI EXPIRED = URI.create("/problems/preview-expired");
   static final URI SERVER_ERROR = URI.create("/problems/server-error");
   static final URI NO_CLIENT_PROFILE = URI.create("/problems/no-client-profile");
+  static final URI ORDER_NOT_FOUND = URI.create("/problems/order-not-found");
+  static final URI ORDER_CHANGED = URI.create("/problems/order-changed");
+  static final URI ORDER_NOT_CHANGEABLE = URI.create("/problems/order-not-changeable");
+  static final URI INVALID_AMENDMENT = URI.create("/problems/invalid-amendment");
+  static final URI AMENDMENT_REJECTED = URI.create("/problems/amendment-rejected");
 
   private static ProblemDetail problem(HttpStatus status, URI type, String title, String detail) {
     ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
@@ -75,6 +84,43 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   @ExceptionHandler(ConstraintViolationException.class)
   ProblemDetail malformedId(ConstraintViolationException ex) {
     return problem(HttpStatus.BAD_REQUEST, MALFORMED, "Bad Request", "The request is malformed.");
+  }
+
+  @ExceptionHandler(OrderNotFoundException.class)
+  ProblemDetail orderNotFound(OrderNotFoundException ex) {
+    return problem(HttpStatus.NOT_FOUND, ORDER_NOT_FOUND, "Not Found", "This order doesn't exist.");
+  }
+
+  @ExceptionHandler(OrderChangedException.class)
+  ProblemDetail orderChanged(OrderChangedException ex) {
+    ProblemDetail p = problem(HttpStatus.CONFLICT, ORDER_CHANGED, "Conflict", "This order changed since you last saw it.");
+    p.setProperty("order", OrderDto.from(ex.current()));
+    return p;
+  }
+
+  @ExceptionHandler(OrderNotChangeableException.class)
+  ProblemDetail orderNotChangeable(OrderNotChangeableException ex) {
+    ProblemDetail p = problem(HttpStatus.CONFLICT, ORDER_NOT_CHANGEABLE, "Conflict", "This order is executed or cancelled: it can no longer change.");
+    p.setProperty("order", OrderDto.from(ex.current()));
+    return p;
+  }
+
+  @ExceptionHandler(InvalidAmendmentException.class)
+  ProblemDetail invalidAmendment(InvalidAmendmentException ex) {
+    ProblemDetail p = problem(HttpStatus.BAD_REQUEST, INVALID_AMENDMENT, "Bad Request", ex.getMessage());
+    if (!ex.issues().isEmpty()) {
+      p.setProperty("issues", ex.issues().stream().map(OrderIssue::code).toList());
+    }
+    return p;
+  }
+
+  @ExceptionHandler(OrdersController.ModificationRejected.class)
+  ProblemDetail amendmentRejected(OrdersController.ModificationRejected ex) {
+    ProblemDetail p =
+        problem(HttpStatus.valueOf(422), AMENDMENT_REJECTED, "Unprocessable Content", "The bank did not accept this change. The order is unchanged.");
+    p.setProperty("reason", FinanceController.reason(ex.rejected().reason()));
+    p.setProperty("order", OrderDto.from(ex.rejected().order()));
+    return p;
   }
 
   @ExceptionHandler(NoClientProfileException.class)

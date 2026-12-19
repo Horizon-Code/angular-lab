@@ -12,18 +12,25 @@ public class ReadReferenceData {
 
   private final ReferenceDataPort referenceData;
   private final CurrentClientPort currentClient;
+  private final SettleOrders settle;
 
-  public ReadReferenceData(ReferenceDataPort referenceData, CurrentClientPort currentClient) {
+  public ReadReferenceData(ReferenceDataPort referenceData, CurrentClientPort currentClient, SettleOrders settle) {
     this.referenceData = referenceData;
     this.currentClient = currentClient;
+    this.settle = settle;
   }
 
+  /** Held quantities and buying power include what the bank has executed by now. */
   public List<Instrument> instruments() {
-    return referenceData.instruments(currentClient.clientId());
+    String clientId = currentClient.clientId();
+    settle.settle(clientId);
+    return referenceData.instruments(clientId);
   }
 
   public CashAccount cashAccount() {
-    return referenceData.defaultCashAccount(currentClient.clientId()).orElseThrow(NoCashAccountException::new);
+    String clientId = currentClient.clientId();
+    settle.settle(clientId);
+    return referenceData.defaultCashAccount(clientId).orElseThrow(NoCashAccountException::new);
   }
 
   public RateTable rates() {
