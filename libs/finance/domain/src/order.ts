@@ -35,7 +35,7 @@ export function validateOrder(draft: OrderDraft): readonly OrderIssue[] {
     const price = priceIssue(draft.price);
     if (price) {
       issues.push(price);
-    } else if (!isOnTick(draft.price!, draft.tickSize)) {
+    } else if (draft.price !== undefined && !isOnTick(draft.price, draft.tickSize)) {
       issues.push('price-off-tick');
     }
   }

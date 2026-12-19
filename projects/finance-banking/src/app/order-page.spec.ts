@@ -638,6 +638,57 @@ describe('OrderPage — modify (T-17)', () => {
     http.expectNone(orderUrl(OPEN_ORDER_ID));
   });
 
+  const lateAnswers: [string, (req: TestRequest) => void, string, string][] = [
+    ['200', (req) => req.flush(order({ quantity: 12, remainingQuantity: 12, version: 1 })), T.modified, '12'],
+    ['409 order-changed', (req) => req.flush(problemOrderChanged(order({ quantity: 15, remainingQuantity: 15, version: 1 })), conflict), T.changedElsewhere, '15'],
+    [
+      '409 order-not-changeable',
+      (req) => req.flush(problemOrderNotChangeable(order({ status: 'cancelled', changeable: false, remainingQuantity: 0, version: 1 })), conflict),
+      T.notChangeable,
+      '10',
+    ],
+  ];
+  it.each(lateAnswers)(
+    "the browser's back button during a save, then a %s: stays on the order's detail and shows the answer with focus on its message",
+    async (_answer, answer, message, quantity) => {
+      const { router, text, row, field, type, press, focused, openForm, expectModify, settle } = await setup();
+      await openForm();
+      await type(field('Quantity')!, '12');
+      await press('Save change');
+      const req = expectModify();
+      TestBed.inject(Location).back(); // the browser's back button, before the answer
+      await settle();
+      expect(router.url).toBe(`/orders/${OPEN_ORDER_ID}`);
+
+      answer(req);
+      await settle();
+      expect(router.url).toBe(`/orders/${OPEN_ORDER_ID}`);
+      expect(text()).toContain(message);
+      expect(focused()).toBe(message);
+      expect(row('Quantity')).toBe(quantity);
+    },
+  );
+
+  it('AC-24: after a failed save, Back to order returns to the detail without sending anything', async () => {
+    const { http, router, focused, field, type, press, openForm, expectModify, settle } = await setup();
+    await openForm();
+    await type(field('Quantity')!, '12');
+    await press('Save change');
+    expectModify().flush(PROBLEM_SERVER_ERROR, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(button(() => '', 'Try again')).toBeDefined();
+    await press('Back to order');
+    expect(router.url).toBe(`/orders/${OPEN_ORDER_ID}`);
+    expect(focused()).toBe(`Order ${OPEN_ORDER_ID}`);
+    http.expectNone(orderUrl(OPEN_ORDER_ID));
+  });
+
+  it('BO-4: the remaining quantity is prefilled from the server\'s remainingQuantity', async () => {
+    const { field, openForm } = await setup();
+    await openForm({ ...PARTLY_EXECUTED_ORDER, remainingQuantity: 4 });
+    expect(field('Remaining quantity')!.value).toBe('4');
+  });
+
   it('AC-13: Back to order from a deep-linked form shows the detail in its place', async () => {
     const { http, router, focused, press, open } = await setup();
     await open(OPEN_LIMIT_ORDER, `/orders/${OPEN_ORDER_ID}/modify`);

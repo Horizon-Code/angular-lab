@@ -13,6 +13,8 @@ export interface AmendableOrder {
   /** Total quantity of the order. */
   readonly quantity: number;
   readonly executedQuantity: number;
+  /** What is still to execute, as the server says (the total for an open order). */
+  readonly remainingQuantity: number;
   /** Limit or stop price, in the trading currency. Absent at market. */
   readonly price?: number;
 }
@@ -54,9 +56,9 @@ export function canChangePrice(order: AmendableOrder): boolean {
   return order.type !== 'market' && !isPartlyExecuted(order);
 }
 
-/** BO-4: what the client types for the quantity — the total (open) or what is left (partly executed). */
+/** BO-4: what the client starts from — the total (open) or the server's remaining quantity (partly executed). */
 export function editableQuantity(order: AmendableOrder): number {
-  return order.quantity - order.executedQuantity;
+  return isPartlyExecuted(order) ? order.remainingQuantity : order.quantity;
 }
 
 /**

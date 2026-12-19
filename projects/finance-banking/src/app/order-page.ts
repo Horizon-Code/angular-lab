@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe, Location } from '@angular/common';
-import { Component, computed, DestroyRef, inject, linkedSignal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import {
@@ -212,13 +212,7 @@ export class OrderPage {
     initialValue: this.route.snapshot.paramMap.get('orderId') ?? undefined,
   });
   /** Which of the order's URLs is shown: the detail or `…/modify`. */
-  private readonly onModifyUrl = toSignal(
-    this.router.events.pipe(
-      filter((event) => event instanceof NavigationEnd),
-      map(() => this.isModifyUrl()),
-    ),
-    { initialValue: this.isModifyUrl() },
-  );
+  private readonly onModifyUrl = signal(this.isModifyUrl());
 
   private readonly read = injectOrder(this.orderId);
   /** A 404 to a change: the order is not (or no longer) the client's. */
@@ -237,6 +231,17 @@ export class OrderPage {
 
   /** The form was opened with Modify order on this order's detail (not by a deep link or a reload). */
   private formOpenedHere = false;
+  private readonly followUrl = this.router.events
+    .pipe(
+      filter((event) => event instanceof NavigationEnd),
+      takeUntilDestroyed(this.destroyRef),
+    )
+    .subscribe(() => {
+      const onModify = this.isModifyUrl();
+      this.onModifyUrl.set(onModify);
+      // Leaving the form by any route (Back to order, the browser's back button, a link) ends "opened here".
+      if (!onModify) this.formOpenedHere = false;
+    });
 
   /** The exact requests last sent, so Try again resends them unchanged (BO-11). */
   private lastModification: { readonly orderId: string; readonly request: OrderModification } | null = null;
@@ -287,8 +292,11 @@ export class OrderPage {
   /**
    * Back to order, or the form closing after an answer: the detail of the same order. When Modify order
    * opened the form, history goes back to that detail; after a deep link the form's entry is replaced.
+   * Nothing happens when the form's URL is no longer showing (the answer arrived after the client left it).
    */
   protected toDetail(): void {
+    // The client already left the form (e.g. the browser's back button while saving): the detail is showing.
+    if (!this.onModifyUrl()) return;
     if (this.formOpenedHere) {
       this.formOpenedHere = false;
       this.location.back();

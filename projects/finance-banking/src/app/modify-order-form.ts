@@ -101,7 +101,10 @@ interface Entries {
       @if (saving() === 'failed') {
         <section class="outcome" role="alert">
           <p data-focus tabindex="-1">{{ text.saveError }}</p>
-          <button labButton variant="primary" type="button" (click)="retry.emit()">Try again</button>
+          <div class="actions">
+            <button labButton variant="primary" type="button" (click)="retry.emit()">Try again</button>
+            <button labButton type="button" (click)="back.emit()">Back to order</button>
+          </div>
         </section>
       } @else {
         <div class="actions">

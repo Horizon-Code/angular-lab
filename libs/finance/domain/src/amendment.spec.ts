@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { AmendableOrder, canChangePrice, checkAmendment, editableQuantity, isPartlyExecuted } from './amendment';
 import { priceIssue, quantityIssue } from './order';
 
-const openLimit: AmendableOrder = { type: 'limit', quantity: 10, executedQuantity: 0, price: 120.5 };
-const openStop: AmendableOrder = { type: 'stop', quantity: 4, executedQuantity: 0, price: 99 };
-const openMarket: AmendableOrder = { type: 'market', quantity: 3, executedQuantity: 0 };
-const partlyLimit: AmendableOrder = { type: 'limit', quantity: 10, executedQuantity: 5, price: 120.5 };
+const openLimit: AmendableOrder = { type: 'limit', quantity: 10, executedQuantity: 0, remainingQuantity: 10, price: 120.5 };
+const openStop: AmendableOrder = { type: 'stop', quantity: 4, executedQuantity: 0, remainingQuantity: 4, price: 99 };
+const openMarket: AmendableOrder = { type: 'market', quantity: 3, executedQuantity: 0, remainingQuantity: 3 };
+const partlyLimit: AmendableOrder = { type: 'limit', quantity: 10, executedQuantity: 5, remainingQuantity: 5, price: 120.5 };
 
 describe('what may change (BO-4, domain rule 5)', () => {
   it('BO-4: an open limit or stop order can change its price; a market or partly executed order cannot', () => {
@@ -20,6 +20,10 @@ describe('what may change (BO-4, domain rule 5)', () => {
     expect(editableQuantity(openLimit)).toBe(10);
     expect(isPartlyExecuted(partlyLimit)).toBe(true);
     expect(editableQuantity(partlyLimit)).toBe(5);
+  });
+
+  it('BO-4: the remaining quantity is the server\'s, not recomputed from the total', () => {
+    expect(editableQuantity({ ...partlyLimit, executedQuantity: 4, remainingQuantity: 3 })).toBe(3);
   });
 });
 
