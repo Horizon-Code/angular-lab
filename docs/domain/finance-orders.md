@@ -26,8 +26,8 @@ Rules for buy and sell journeys on equities and ETFs. Written from general indus
 4. **Sell orders** cannot exceed the available position (held minus quantity in open sell orders). This one the frontend can enforce because it has the data — but the backend still has the final word.
 5. **Modifying an order** is only possible while it is open and not fully executed. Partially executed orders can only change the remaining quantity.
 6. **Errors are errors.** If the account list fails to load, show an error with retry — never "You have no securities accounts", which would push a client to open a second one.
-7. **Fees follow what executes.** The fee (in this lab: 0.1 % of the value, minimum 1.50 per order) is charged as the order executes, on the value executed so far, minus what was already charged; the minimum is charged once per order. If the rest of a partly executed order is cancelled, the client pays no fee for the part that never executed. The estimate shown at review includes the fee on the whole order. (Rubén, 19 Dec 2026: "as close to reality as possible".)
-8. **Step counter** counts only the steps this client sees; if consent is not required, it is not counted.
+7. **Step counter** counts only the steps this client sees; if consent is not required, it is not counted.
+8. **Fees follow what executes.** The fee (in this lab: 0.1 % of the value, minimum 1.50 per order) is charged as the order executes, on the value executed so far, minus what was already charged; the minimum is charged once per order. If the rest of a partly executed order is cancelled, the client pays no fee for the part that never executed. The estimate shown at review includes the fee on the whole order. (Rubén, 19 Dec 2026: "as close to reality as possible".)
 
 ## Typical backend outcomes to cover in tests
 
