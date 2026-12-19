@@ -25,7 +25,8 @@ class JdbcOrderBook implements OrderBookPort {
 
   private static final String SELECT =
       """
-      SELECT o.id, o.client_id, o.cash_account_id, o.symbol, i.name AS instrument_name, o.side, o.order_type,
+      SELECT o.id, o.client_id, o.cash_account_id, o.symbol, i.name AS instrument_name, i.currency AS trading_currency,
+             o.side, o.order_type,
              o.quantity, o.filled_quantity, o.limit_price, o.average_fill_price, o.status, o.estimated_total,
              o.total_currency, o.fees_charged, o.version, o.created_at, o.updated_at
       FROM client_order o
@@ -174,6 +175,7 @@ class JdbcOrderBook implements OrderBookPort {
         rs.getString("cash_account_id"),
         rs.getString("symbol"),
         rs.getString("instrument_name"),
+        JdbcReferenceData.currency(rs.getString("trading_currency")),
         OrderSide.valueOf(rs.getString("side")),
         OrderType.valueOf(rs.getString("order_type")),
         JdbcReferenceData.plain(rs.getBigDecimal("quantity")),

@@ -14,9 +14,11 @@ import org.springframework.stereotype.Component;
 class FaultInjectingCoreBanking implements CoreBankingGateway {
 
   private final SimulatedCoreBanking delegate;
+  private final HeldOrders held;
 
-  FaultInjectingCoreBanking(SimulatedCoreBanking delegate) {
+  FaultInjectingCoreBanking(SimulatedCoreBanking delegate, HeldOrders held) {
     this.delegate = delegate;
+    this.held = held;
   }
 
   @Override
@@ -42,7 +44,8 @@ class FaultInjectingCoreBanking implements CoreBankingGateway {
 
   @Override
   public java.math.BigDecimal executedQuantity(Execution order, java.math.BigDecimal marketPrice, Instant now) {
-    return delegate.executedQuantity(order, marketPrice, now);
+    // place-held: this order never executes (any later request, whatever its scenario).
+    return held.isHeld(order.orderId()) ? java.math.BigDecimal.ZERO : delegate.executedQuantity(order, marketPrice, now);
   }
 
   @Override

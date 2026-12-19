@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.horizoncode.financebff.application.OrderBookPort;
+import dev.horizoncode.financebff.domain.money.Currency;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,6 +18,8 @@ public record OrderDto(
     @Schema(requiredMode = REQUIRED, description = "The order's reference, e.g. ORD-000042.") String orderId,
     @Schema(requiredMode = REQUIRED) String symbol,
     @Schema(requiredMode = REQUIRED) String instrumentName,
+    @Schema(requiredMode = REQUIRED, description = "The instrument's trading currency: price and averageExecutedPrice are in it (GBp is not GBP).")
+        Currency tradingCurrency,
     @Schema(requiredMode = REQUIRED) OrderDraftRequest.Side side,
     @Schema(requiredMode = REQUIRED) OrderDraftRequest.Type type,
     @Schema(requiredMode = REQUIRED, description = "Total quantity of the order.") BigDecimal quantity,
@@ -56,6 +59,7 @@ public record OrderDto(
         o.id(),
         o.symbol(),
         o.instrumentName(),
+        o.tradingCurrency(),
         OrderDraftRequest.Side.valueOf(o.side().name().toLowerCase(Locale.ROOT)),
         OrderDraftRequest.Type.valueOf(o.type().name().toLowerCase(Locale.ROOT)),
         o.quantity(),

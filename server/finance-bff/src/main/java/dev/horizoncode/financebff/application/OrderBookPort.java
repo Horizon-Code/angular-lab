@@ -1,5 +1,6 @@
 package dev.horizoncode.financebff.application;
 
+import dev.horizoncode.financebff.domain.money.Currency;
 import dev.horizoncode.financebff.domain.money.Money;
 import dev.horizoncode.financebff.domain.order.OrderSide;
 import dev.horizoncode.financebff.domain.order.OrderStatus;
@@ -21,6 +22,8 @@ public interface OrderBookPort {
       String cashAccountId,
       String symbol,
       String instrumentName,
+      /** The instrument's trading currency: price and average price are in it (GBp is not GBP). */
+      Currency tradingCurrency,
       OrderSide side,
       OrderType type,
       BigDecimal quantity,
