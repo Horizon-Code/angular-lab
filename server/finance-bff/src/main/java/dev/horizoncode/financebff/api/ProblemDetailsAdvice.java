@@ -3,6 +3,7 @@ package dev.horizoncode.financebff.api;
 import dev.horizoncode.financebff.application.ConsentRequiredException;
 import dev.horizoncode.financebff.application.InvalidOrderException;
 import dev.horizoncode.financebff.application.NoCashAccountException;
+import dev.horizoncode.financebff.application.NoClientProfileException;
 import dev.horizoncode.financebff.application.PreviewAlreadyUsedException;
 import dev.horizoncode.financebff.application.PreviewExpiredException;
 import dev.horizoncode.financebff.application.PreviewNotFoundException;
@@ -43,6 +44,7 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   static final URI ALREADY_USED = URI.create("/problems/preview-already-used");
   static final URI EXPIRED = URI.create("/problems/preview-expired");
   static final URI SERVER_ERROR = URI.create("/problems/server-error");
+  static final URI NO_CLIENT_PROFILE = URI.create("/problems/no-client-profile");
 
   private static ProblemDetail problem(HttpStatus status, URI type, String title, String detail) {
     ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
@@ -73,6 +75,11 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   @ExceptionHandler(ConstraintViolationException.class)
   ProblemDetail malformedId(ConstraintViolationException ex) {
     return problem(HttpStatus.BAD_REQUEST, MALFORMED, "Bad Request", "The request is malformed.");
+  }
+
+  @ExceptionHandler(NoClientProfileException.class)
+  ProblemDetail noClientProfile(NoClientProfileException ex) {
+    return problem(HttpStatus.FORBIDDEN, NO_CLIENT_PROFILE, "Forbidden", ex.getMessage());
   }
 
   @ExceptionHandler(NoCashAccountException.class)

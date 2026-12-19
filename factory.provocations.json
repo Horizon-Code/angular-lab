@@ -31,6 +31,15 @@
       "expect": "projects/shell/src/app/app\\.routes\\.ts[\\s\\S]*from tag (level:1|area:shared)"
     },
     {
+      "id": "root-shell-imports-finance-security",
+      "rule": "An industry's session belongs to that industry: the root shell never reaches it",
+      "origin": "lab table (design session 21–22 Nov) · plan phase 5 · approved by Rubén 19 Dec 2026",
+      "file": "projects/shell/src/app/app.routes.ts",
+      "append": "import { FinanceSession } from '@lab/finance-security';\nexport const provoked = FinanceSession;",
+      "sensor": "npm run --silent lint:arch",
+      "expect": "projects/shell/src/app/app\\.routes\\.ts[\\s\\S]*from tag (level:1|area:shared)"
+    },
+    {
       "id": "shared-ui-imports-finance-domain",
       "rule": "Shared code never sees an industry's code (industry isolation)",
       "origin": "lab table · spike 2026-11, provocation 4 (the rule that was too permissive until a provoked test caught it)",

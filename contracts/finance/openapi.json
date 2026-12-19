@@ -17,6 +17,24 @@
         "required": ["available", "id", "name"],
         "type": "object"
       },
+      "FinanceSession": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "description": "When the session ends at the latest, however active the user is. Present when authenticated.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUser",
+            "description": "Present when authenticated."
+          }
+        },
+        "required": ["authenticated"],
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "service": {
@@ -349,6 +367,28 @@
         },
         "required": ["outcome", "reason"],
         "type": "object"
+      },
+      "SessionUser": {
+        "properties": {
+          "name": {
+            "description": "Display name.",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "username"],
+        "type": "object"
+      },
+      "SignOut": {
+        "properties": {
+          "logoutUrl": {
+            "description": "Where to send the browser to end the session at the identity provider too. Absent if there was no session.",
+            "type": "string"
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -414,6 +454,47 @@
           }
         },
         "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/login": {
+      "get": {
+        "operationId": "login",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "returnTo",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the identity provider, or straight to returnTo if already signed in."
+          }
+        },
+        "summary": "Start sign-in (browser navigation). Redirects to the identity provider, then back to returnTo.",
+        "tags": ["session-endpoints"]
+      }
+    },
+    "/api/finance/logout": {
+      "post": {
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Sign out of finance.",
+        "tags": ["session-endpoints"]
       }
     },
     "/api/finance/orders": {
@@ -671,6 +752,25 @@
           }
         },
         "tags": ["finance-controller"]
+      }
+    },
+    "/api/finance/session": {
+      "get": {
+        "operationId": "session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceSession"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Who is signed in to finance. Always 200; never creates a session.",
+        "tags": ["session-endpoints"]
       }
     }
   },

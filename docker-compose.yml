@@ -28,6 +28,10 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-dev}
       KC_HEALTH_ENABLED: "true"
+      # The browser reaches Keycloak as localhost:8180 and finance-bff as keycloak:8180. Tokens always carry
+      # the browser-facing issuer; the back channel (token, keys) answers on the internal name too.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
       - "127.0.0.1:8180:8180"
     volumes:
@@ -55,6 +59,12 @@ services:
       # Off by default. `npm run stack:demo` sets FINANCE_PROFILES=faults so ?scenario=… in the app
       # provokes failures on the server (X-Lab-Scenario header). Never in production.
       SPRING_PROFILES_ACTIVE: ${FINANCE_PROFILES:-}
+      # Sign-in against the local Keycloak (realm infra/keycloak/lab-realm.json). The browser-facing
+      # endpoints use localhost:8180; the server's own calls go to the container name.
+      OIDC_ISSUER: http://localhost:8180/realms/lab
+      OIDC_TOKEN_URI: http://keycloak:8180/realms/lab/protocol/openid-connect/token
+      OIDC_JWK_SET_URI: http://keycloak:8180/realms/lab/protocol/openid-connect/certs
+      OIDC_CLIENT_SECRET: local-dev-only-not-a-secret   # the realm's dev-only client secret; never a real one
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:

@@ -6,6 +6,7 @@
     "paths": {
       "@lab/finance-domain": ["./libs/finance/domain/src/index.ts"],
       "@lab/finance-data-access": ["./libs/finance/data-access/src/index.ts"],
+      "@lab/finance-security": ["./libs/finance/security/src/index.ts"],
       "@lab/shared-ui": ["./libs/shared/ui/src/index.ts"]
     },
     "noImplicitOverride": true,

@@ -9,10 +9,27 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/finance}
     username: ${DATABASE_USER:finance}
     password: ${DATABASE_PASSWORD:finance-dev}
+  flyway:
+    placeholders:
+      # V4 links the demo users of the local/CI identity provider to their bank clients.
+      oidc_issuer: ${lab.oidc.issuer}
+  session:
+    timeout: 30m                 # idle
+    jdbc:
+      initialize-schema: never   # the tables come from Flyway (V4)
 
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind the ingress (or the dev proxy) the public host and scheme build the OIDC redirect URI.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 30m            # idle; the absolute limit is lab.session.max-lifetime
+      # The session cookie (FINANCE_SESSION, HttpOnly, SameSite=Lax, path /api/finance) is set in code:
+      # SessionCookieConfig. Only whether it is Secure comes from outside.
+      cookie:
+        secure: ${SESSION_COOKIE_SECURE:true}
   error:
     include-stacktrace: never
     include-message: never
@@ -36,8 +53,8 @@ springdoc:
   # Only the finance contract; not actuator, not the health endpoint's internals.
   paths-to-match: /api/finance/**
 
-# Fault injection for tests and the demo. Only read when the 'faults' profile is active.
 lab:
+  # Fault injection for tests and the demo. Only read when the 'faults' profile is active.
   faults:
     slow-delay: 1500ms
     no-response-delay: 30s
@@ -47,3 +64,18 @@ lab:
     # limit-ttl:            # optional cap for limit/stop previews; default: until the session closes
     price-tolerance: 0.01   # 1 %, against the client (buy: higher, sell: lower): decided by Rubén, 3 Dec 2026
     retention: 24h
+
+  # Sign-in (phase 5). Defaults point at the local Keycloak (docker-compose, realm "lab").
+  # In docker-compose the server reaches Keycloak as keycloak:8180 while the browser uses localhost:8180,
+  # so the back-channel endpoints are overridden there. In Azure: Microsoft Entra ID (gate G2).
+  oidc:
+    issuer: ${OIDC_ISSUER:http://localhost:8180/realms/lab}
+    authorization-uri: ${OIDC_AUTHORIZATION_URI:${lab.oidc.issuer}/protocol/openid-connect/auth}
+    token-uri: ${OIDC_TOKEN_URI:${lab.oidc.issuer}/protocol/openid-connect/token}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:${lab.oidc.issuer}/protocol/openid-connect/certs}
+    end-session-uri: ${OIDC_END_SESSION_URI:${lab.oidc.issuer}/protocol/openid-connect/logout}
+    client-id: ${OIDC_CLIENT_ID:finance-bff}
+    client-secret: ${OIDC_CLIENT_SECRET:}   # never in the repo for a real provider; injected from outside
+  session:
+    # However active the user is, a session never lasts longer than this. A preview never outlives it.
+    max-lifetime: 8h

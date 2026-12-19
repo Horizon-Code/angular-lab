@@ -52,6 +52,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/finance/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Start sign-in (browser navigation). Redirects to the identity provider, then back to returnTo. */
+    get: operations['login'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/finance/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sign out of finance. */
+    post: operations['logout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/finance/orders': {
     parameters: {
       query?: never;
@@ -132,6 +166,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/finance/session': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Who is signed in to finance. Always 200; never creates a session. */
+    get: operations['session'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -141,6 +192,16 @@ export interface components {
       available: components['schemas']['Money'];
       id: string;
       name: string;
+    };
+    FinanceSession: {
+      authenticated: boolean;
+      /**
+       * Format: date-time
+       * @description When the session ends at the latest, however active the user is. Present when authenticated.
+       */
+      expiresAt?: string;
+      /** @description Present when authenticated. */
+      user?: components['schemas']['SessionUser'];
     };
     HealthResponse: {
       service: string;
@@ -284,6 +345,15 @@ export interface components {
         | 'position-exceeded'
         | 'price-changed';
     };
+    SessionUser: {
+      /** @description Display name. */
+      name: string;
+      username: string;
+    };
+    SignOut: {
+      /** @description Where to send the browser to end the session at the identity provider too. Absent if there was no session. */
+      logoutUrl?: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -349,6 +419,46 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Instrument'][];
+        };
+      };
+    };
+  };
+  login: {
+    parameters: {
+      query?: {
+        returnTo?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description To the identity provider, or straight to returnTo if already signed in. */
+      302: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  logout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignOut'];
         };
       };
     };
@@ -587,6 +697,26 @@ export interface operations {
           'application/json': {
             [key: string]: number;
           };
+        };
+      };
+    };
+  };
+  session: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FinanceSession'];
         };
       };
     };

@@ -99,13 +99,24 @@ export async function setScenario(page: Page, scenario: string | null): Promise<
 
 // ── Server state through the API (cleanup and observation, never to fake answers) ──
 
+/**
+ * Changes need finance's CSRF token (phase 5): the FINANCE_XSRF cookie echoed in X-FINANCE-XSRF,
+ * as the app's HttpClient does. A read first makes sure the cookie is current.
+ */
+export async function csrfHeader(request: APIRequestContext): Promise<Record<string, string>> {
+  await request.get(`${API}/session`);
+  const token = (await request.storageState()).cookies.find((c) => c.name === 'FINANCE_XSRF')?.value;
+  expect(token, 'FINANCE_XSRF cookie (is the suite signed in?)').toBeTruthy();
+  return { 'X-FINANCE-XSRF': token ?? '' };
+}
+
 /** BR-7: one pending preview per client. Each test starts without one. */
 export async function discardPendingPreview(request: APIRequestContext): Promise<void> {
   const pending = await request.get(`${API}/orders/previews/pending`);
   if (pending.status() === 204) return;
   expect(pending.status(), 'pending check before the test').toBe(200);
   const { previewId } = (await pending.json()) as { previewId: string };
-  const deleted = await request.delete(`${API}/orders/previews/${previewId}`);
+  const deleted = await request.delete(`${API}/orders/previews/${previewId}`, { headers: await csrfHeader(request) });
   expect([204, 404, 409], 'discarding the pending preview before the test').toContain(deleted.status());
 }
 

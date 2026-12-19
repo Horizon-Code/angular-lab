@@ -15,29 +15,53 @@
       "secret": "local-dev-only-not-a-secret",
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:4200/*", "http://localhost:4201/*", "http://localhost:4202/*"],
-      "webOrigins": ["+"],
-      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4201/*##http://localhost:4202/*" }
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "http://localhost:4201/*",
+        "http://localhost:4202/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4201/*##http://localhost:4202/*"
+      },
+      "frontchannelLogout": false
     }
   ],
   "users": [
     {
+      "id": "6a1f3c52-8d1e-4b7a-9c3d-0a5e2f4b1a01",
       "username": "ana",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Ana",
       "lastName": "Demo",
       "email": "ana@example.test",
-      "credentials": [{ "type": "password", "value": "ana-demo", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ana-demo",
+          "temporary": false
+        }
+      ]
     },
     {
+      "id": "6a1f3c52-8d1e-4b7a-9c3d-0a5e2f4b1a02",
       "username": "ben",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Ben",
       "lastName": "Demo",
       "email": "ben@example.test",
-      "credentials": [{ "type": "password", "value": "ben-demo", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ben-demo",
+          "temporary": false
+        }
+      ]
     }
   ]
 }
