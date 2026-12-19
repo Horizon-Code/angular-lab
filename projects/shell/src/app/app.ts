@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { HOST_MANIFEST } from '@lab/shared-ui';
 
 @Component({
   selector: 'app-root',
@@ -9,8 +10,13 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     <header class="top">
       <a routerLink="/" class="brand">Angular Lab</a>
       <nav aria-label="Industries">
-        <a routerLink="/finance" routerLinkActive="active">Finance</a>
-        <span class="soon" aria-disabled="true">Health · soon</span>
+        @for (industry of industries; track industry.name) {
+          @if (industry.entry) {
+            <a [routerLink]="'/' + industry.path" routerLinkActive="active">{{ industry.label }}</a>
+          } @else {
+            <span class="soon" aria-disabled="true">{{ industry.label }} · soon</span>
+          }
+        }
       </nav>
     </header>
     <main><router-outlet /></main>
@@ -25,4 +31,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     main { padding: 1.5rem; }
   `,
 })
-export class App {}
+export class App {
+  /** The menu and the routes come from the same manifest, so they can't drift apart. */
+  protected readonly industries = inject(HOST_MANIFEST).remotes;
+}

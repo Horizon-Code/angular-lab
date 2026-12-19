@@ -1,12 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-
-interface Industry {
-  readonly name: string;
-  readonly path?: string;
-  readonly summary: string;
-  readonly products: readonly string[];
-}
+import { HOST_MANIFEST } from '@lab/shared-ui';
 
 @Component({
   selector: 'app-home',
@@ -17,16 +11,20 @@ interface Industry {
     <p class="lead">Each industry is its own micro-frontend, and a host for its products.</p>
     <ul class="grid">
       @for (industry of industries; track industry.name) {
-        <li class="card" [class.disabled]="!industry.path">
+        <li class="card" [class.disabled]="!industry.entry">
           <h2>
-            @if (industry.path) {
-              <a [routerLink]="industry.path">{{ industry.name }}</a>
+            @if (industry.entry) {
+              <a [routerLink]="'/' + industry.path">{{ industry.label }}</a>
             } @else {
-              {{ industry.name }} <small>coming soon</small>
+              {{ industry.label }} <small>coming soon</small>
             }
           </h2>
-          <p>{{ industry.summary }}</p>
-          <p class="products">{{ industry.products.join(' · ') }}</p>
+          @if (industry.summary) {
+            <p>{{ industry.summary }}</p>
+          }
+          @if (industry.items.length) {
+            <p class="products">{{ industry.items.join(' · ') }}</p>
+          }
         </li>
       }
     </ul>
@@ -44,17 +42,5 @@ interface Industry {
   `,
 })
 export class Home {
-  protected readonly industries: readonly Industry[] = [
-    {
-      name: 'Finance',
-      path: '/finance',
-      summary: 'Banking and crypto journeys: buy and sell, orders, accounts.',
-      products: ['Banking', 'Crypto (soon)'],
-    },
-    {
-      name: 'Health',
-      summary: 'A sibling industry with its own products, added without touching Finance.',
-      products: ['Appointments', 'Prescriptions'],
-    },
-  ];
+  protected readonly industries = inject(HOST_MANIFEST).remotes;
 }

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { financeProducts } from './product-manifest';
 
 @Component({
   selector: 'finance-home',
@@ -9,8 +10,18 @@ import { RouterLink } from '@angular/router';
     <h1>Finance</h1>
     <p class="lead">An industry micro-frontend that hosts its own products. Each product deploys on its own.</p>
     <ul>
-      <li><a routerLink="banking">Banking</a> — buy and sell equities and ETFs.</li>
-      <li>Crypto — buy and sell crypto assets (coming soon).</li>
+      @for (product of products.value()?.remotes ?? []; track product.name) {
+        <li>
+          @if (product.entry) {
+            <a [routerLink]="product.path">{{ product.label }}</a>
+          } @else {
+            {{ product.label }} (coming soon)
+          }
+          @if (product.summary) {
+            — {{ product.summary }}
+          }
+        </li>
+      }
     </ul>
   `,
   styles: `
@@ -19,4 +30,7 @@ import { RouterLink } from '@angular/router';
     li { margin: .25rem 0; }
   `,
 })
-export class FinanceHome {}
+export class FinanceHome {
+  /** Products come from this industry's manifest: adding one is configuration, not code. */
+  protected readonly products = resource({ loader: () => financeProducts() });
+}

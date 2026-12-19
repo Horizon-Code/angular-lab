@@ -43,5 +43,10 @@ export default defineConfig({
     // e2e/finance-session.e2e.ts starts from a clean browser where it needs to.
     storageState: 'dist/e2e/.auth/ana.json',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // The factory's smoke test of the three levels, parametrised by factory.levels.json (phase 8):
+    // every level loads, one copy of each shared package, and each nested level fails soft.
+    { name: 'levels', testDir: './.factory/sensors', testMatch: 'smoke-levels.spec.mjs', use: { ...devices['Desktop Chrome'] } },
+  ],
 });

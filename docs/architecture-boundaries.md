@@ -34,6 +34,7 @@ A new library outside the patterns already declared in `sheriff.config.ts` (e.g.
 - A rule that exists on the server too → also a case in `contracts/finance/reference-cases.json` (a person approves it).
 - A reusable presentational component → `libs/shared/ui`.
 - A screen or flow → the product app (`projects/finance-banking/src/app`), exposed through its `./routes`.
+- A new industry (root shell) or product (industry shell) → an entry in that host's manifest (`projects/shell/public/federation.manifest.json`, `projects/finance-shell/public/finance.manifest.json`) plus the new micro-frontend; the host's code does not change.
 - Login and session of an industry → `libs/<industry>/security`, provided in the industry shell's routes, never in the root.
 - Test data in the API's shape → `projects/<industry>-<product>/src/testing`.
 

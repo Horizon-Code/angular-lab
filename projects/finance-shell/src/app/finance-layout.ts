@@ -1,7 +1,8 @@
-import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, resource, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FinanceSession } from '@lab/finance-security';
 import { LabButton } from '@lab/shared-ui';
+import { financeProducts } from './product-manifest';
 
 /**
  * The finance industry's frame: its product menu and its session (who is signed in, sign out).
@@ -58,6 +59,8 @@ import { LabButton } from '@lab/shared-ui';
 })
 export class FinanceLayout {
   protected readonly session = inject(FinanceSession);
+  /** The product menu and the product routes come from the same manifest. */
+  protected readonly products = resource({ loader: () => financeProducts() });
   private readonly router = inject(Router);
   protected readonly signingOut = signal(false);
   private readonly signedOutHeading = viewChild<ElementRef<HTMLElement>>('signedOutHeading');
