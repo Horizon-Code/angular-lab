@@ -1,6 +1,7 @@
 import type {
   CashAccount,
   Instrument,
+  Order,
   OrderDraftRequest,
   PlaceOrderResponse,
   Preview,
@@ -88,4 +89,121 @@ export function problemAlreadyPlaced(orderId = ORDER_ID, orderStatus: 'open' | '
 }
 export function problemAlreadyRejected(reason: RejectionReason, draft: OrderDraftRequest = MARKET_DRAFT): Problem {
   return { type: '/problems/preview-already-used', title: 'Preview already used', status: 409, draft, reason };
+}
+
+// ── Placed orders (spec banking-orders, API contract) ──
+
+/** References as the server makes them. */
+export const OPEN_ORDER_ID = 'ORD-000042';
+export const PARTLY_ORDER_ID = 'ORD-000041';
+export const EXECUTED_ORDER_ID = 'ORD-000040';
+export const CANCELLED_ORDER_ID = 'ORD-000039';
+
+/** An open below-market limit buy of 10 VWCE at 120.50 EUR, nothing executed. Pass overrides for other cases. */
+export function order(overrides: Partial<Order> = {}): Order {
+  return {
+    orderId: OPEN_ORDER_ID,
+    symbol: 'VWCE',
+    instrumentName: 'Global equity ETF (EUR)',
+    side: 'buy',
+    type: 'limit',
+    quantity: 10,
+    executedQuantity: 0,
+    remainingQuantity: 10,
+    price: 120.5,
+    tradingCurrency: 'EUR',
+    status: 'open',
+    changeable: true,
+    estimatedTotal: { amount: 1214.82, currency: 'EUR' },
+    feesCharged: { amount: 0, currency: 'EUR' },
+    version: 0,
+    createdAt: '2026-12-19T21:18:00Z',
+    updatedAt: '2026-12-19T21:18:00Z',
+    ...overrides,
+  };
+}
+
+export const OPEN_LIMIT_ORDER: Order = order();
+
+/** An at-market limit buy of 10 ACME (USD) with 5 executed: price fixed, remaining 5. */
+export const PARTLY_EXECUTED_ORDER: Order = order({
+  orderId: PARTLY_ORDER_ID,
+  symbol: 'ACME',
+  instrumentName: 'Acme Corp (USD)',
+  price: 215,
+  tradingCurrency: 'USD',
+  executedQuantity: 5,
+  remainingQuantity: 5,
+  averageExecutedPrice: 212.35,
+  status: 'partially-executed',
+  estimatedTotal: { amount: 1983.65, currency: 'EUR' },
+  feesCharged: { amount: 4.95, currency: 'EUR' },
+  version: 1,
+  createdAt: '2026-12-19T21:10:00Z',
+  updatedAt: '2026-12-19T21:10:05Z',
+});
+
+/** A market sell of 4 BRIT (quoted in pence), fully executed. */
+export const EXECUTED_ORDER: Order = order({
+  orderId: EXECUTED_ORDER_ID,
+  symbol: 'BRIT',
+  instrumentName: 'British Utilities (London, quoted in pence)',
+  side: 'sell',
+  type: 'market',
+  quantity: 4,
+  executedQuantity: 4,
+  remainingQuantity: 0,
+  price: undefined,
+  averageExecutedPrice: 1250.5,
+  tradingCurrency: 'GBp',
+  status: 'executed',
+  changeable: false,
+  estimatedTotal: { amount: 56.07, currency: 'EUR' },
+  feesCharged: { amount: 2.5, currency: 'EUR' },
+  version: 1,
+  createdAt: '2026-12-19T21:00:00Z',
+  updatedAt: '2026-12-19T21:00:05Z',
+});
+
+/** A stop buy of 3 VWCE cancelled before anything executed. */
+export const CANCELLED_ORDER: Order = order({
+  orderId: CANCELLED_ORDER_ID,
+  type: 'stop',
+  quantity: 3,
+  remainingQuantity: 0,
+  price: 140,
+  status: 'cancelled',
+  changeable: false,
+  estimatedTotal: { amount: 422.5, currency: 'EUR' },
+  version: 1,
+  createdAt: '2026-12-19T20:50:00Z',
+  updatedAt: '2026-12-19T20:55:00Z',
+});
+
+/** The list as the server returns it: newest first. */
+export const ORDERS: Order[] = [OPEN_LIMIT_ORDER, PARTLY_EXECUTED_ORDER, EXECUTED_ORDER, CANCELLED_ORDER];
+
+/** Problem Details bodies the server answers about a placed order. */
+export const PROBLEM_ORDER_NOT_FOUND: Problem = { type: '/problems/order-not-found', title: 'Not Found', status: 404, detail: "This order doesn't exist." };
+export const PROBLEM_INVALID_AMENDMENT: Problem = {
+  type: '/problems/invalid-amendment',
+  title: 'Bad Request',
+  status: 400,
+  detail: 'This change leaves the order as it is.',
+};
+export function problemOrderChanged(current: Order): Problem {
+  return { type: '/problems/order-changed', title: 'Conflict', status: 409, detail: 'This order changed since you last saw it.', order: current };
+}
+export function problemOrderNotChangeable(current: Order): Problem {
+  return { type: '/problems/order-not-changeable', title: 'Conflict', status: 409, detail: 'This order is executed or cancelled: it can no longer change.', order: current };
+}
+export function problemAmendmentRejected(reason: RejectionReason, current: Order = OPEN_LIMIT_ORDER): Problem {
+  return {
+    type: '/problems/amendment-rejected',
+    title: 'Unprocessable Content',
+    status: 422,
+    detail: 'The bank did not accept this change. The order is unchanged.',
+    reason,
+    order: current,
+  };
 }
