@@ -81,6 +81,18 @@ class SignInAndSessionTest {
 
   private String lastAccount;
 
+  /** The raw Set-Cookie header for {@code name}: what the browser receives, attributes included. */
+  private static String setCookie(MvcResult result, String name) {
+    return result.getResponse().getHeaders("Set-Cookie").stream()
+        .filter(h -> h.startsWith(name + "="))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("No " + name + " cookie in " + result.getResponse().getHeaders("Set-Cookie")));
+  }
+
+  private static String cookieValue(String setCookie) {
+    return setCookie.substring(setCookie.indexOf('=') + 1, setCookie.indexOf(';'));
+  }
+
   private String createPreview(RequestPostProcessor user) throws Exception {
     String body =
         mvc.perform(
@@ -177,10 +189,9 @@ class SignInAndSessionTest {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.type").value("/problems/forbidden"));
 
-    Cookie xsrf = browser.perform(get(API + "/session")).andReturn().getResponse().getCookie("FINANCE_XSRF");
-    assertThat(xsrf).isNotNull();
-    assertThat(xsrf.isHttpOnly()).as("the page must read it").isFalse();
-    assertThat(xsrf.getPath()).isEqualTo("/");
+    String setCookie = setCookie(browser.perform(get(API + "/session")).andReturn(), "FINANCE_XSRF");
+    assertThat(setCookie).as("the page must read it").doesNotContainIgnoringCase("HttpOnly").contains("Path=/;");
+    Cookie xsrf = new Cookie("FINANCE_XSRF", cookieValue(setCookie));
 
     browser.perform(post(PREVIEWS).with(user).cookie(xsrf).header("X-FINANCE-XSRF", "not-the-token").contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isForbidden());
@@ -197,17 +208,9 @@ class SignInAndSessionTest {
             .andExpect(status().isFound())
             .andExpect(header().string("Location", API + "/oauth2/authorization/lab-idp"))
             .andReturn();
-    assertThat(start.getResponse().getHeaders("Set-Cookie"))
-        .anySatisfy(
-            cookie ->
-                assertThat(cookie)
-                    .startsWith("FINANCE_SESSION=")
-                    .contains("Path=/api/finance")
-                    .contains("HttpOnly")
-                    .contains("Secure")
-                    .containsIgnoringCase("SameSite=Lax"));
-    Cookie session = start.getResponse().getCookie("FINANCE_SESSION");
-    assertThat(session).isNotNull();
+    String setCookie = setCookie(start, "FINANCE_SESSION");
+    assertThat(setCookie).contains("Path=/api/finance").contains("HttpOnly").contains("Secure").containsIgnoringCase("SameSite=Lax");
+    Cookie session = new Cookie("FINANCE_SESSION", cookieValue(setCookie));
 
     String toProvider =
         mvc.perform(get(API + "/oauth2/authorization/lab-idp").cookie(session).with(anonymous()))

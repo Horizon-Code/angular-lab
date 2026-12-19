@@ -14,6 +14,7 @@ spring:
       # V4 links the demo users of the local/CI identity provider to their bank clients.
       oidc_issuer: ${lab.oidc.issuer}
   session:
+    timeout: 30m                 # idle
     jdbc:
       initialize-schema: never   # the tables come from Flyway (V4)
 
@@ -25,13 +26,10 @@ server:
   servlet:
     session:
       timeout: 30m            # idle; the absolute limit is lab.session.max-lifetime
+      # The session cookie (FINANCE_SESSION, HttpOnly, SameSite=Lax, path /api/finance) is set in code:
+      # SessionCookieConfig. Only whether it is Secure comes from outside.
       cookie:
-        # The finance industry's own session: its own name, and only sent to the finance API.
-        name: FINANCE_SESSION
-        path: /api/finance
-        http-only: true
         secure: ${SESSION_COOKIE_SECURE:true}
-        same-site: lax        # lax, not strict: the identity provider's redirect back is a top-level GET
   error:
     include-stacktrace: never
     include-message: never
