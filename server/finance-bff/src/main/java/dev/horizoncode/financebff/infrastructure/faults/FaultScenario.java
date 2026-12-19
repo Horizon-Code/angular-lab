@@ -32,7 +32,13 @@ public enum FaultScenario {
   PLACE_NO_RESPONSE("place-no-response", null),
   PENDING_CHECK_ERROR("pending-check-error", null),
   PREVIEW_LOAD_ERROR("preview-load-error", null),
-  DISCARD_ERROR("discard-error", null);
+  DISCARD_ERROR("discard-error", null),
+  // Order list (spec banking-orders, "Server work needed").
+  ORDERS_EMPTY("orders-empty", null),
+  PLACE_HELD("place-held", null),
+  AMENDMENT_INVALID("amendment-invalid", null),
+  CHANGE_NO_RESPONSE("change-no-response", null),
+  CANCEL_ERROR_AFTER_CANCELLING("cancel-error-after-cancelling", null);
 
   public static final String HEADER = "X-Lab-Scenario";
   static final String ATTRIBUTE = FaultScenario.class.getName();

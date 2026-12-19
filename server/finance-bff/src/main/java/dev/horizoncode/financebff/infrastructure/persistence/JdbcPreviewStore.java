@@ -28,7 +28,7 @@ public class JdbcPreviewStore implements PreviewStorePort {
       """
       SELECT p.id, p.client_id, p.symbol, p.side, p.order_type, p.quantity, p.limit_price, p.cash_account_id,
              p.estimated_value, p.fees, p.estimated_total, p.total_currency, p.fx_rate, p.consent_required,
-             p.created_at, p.expires_at, p.status, p.decided_at, p.rejection_reason, p.order_id, o.status AS order_status
+             p.created_at, p.expires_at, p.status, p.decided_at, p.rejection_reason, p.order_id, o.placement_status AS order_status
       FROM order_preview p
       LEFT JOIN client_order o ON o.id = p.order_id AND o.client_id = p.client_id
       """;
@@ -150,9 +150,9 @@ public class JdbcPreviewStore implements PreviewStorePort {
         jdbc.sql(
                 """
                 INSERT INTO client_order (id, preview_id, client_id, cash_account_id, symbol, side, order_type, quantity,
-                                          limit_price, status, created_at, estimated_total, total_currency)
+                                          limit_price, status, placement_status, created_at, updated_at, estimated_total, total_currency)
                 SELECT 'ORD-' || LPAD(n::text, GREATEST(6, LENGTH(n::text)), '0'), :preview, :client, :account, :symbol,
-                       :side, :type, :quantity, :price, :status, :now, :total, :currency
+                       :side, :type, :quantity, :price, :status, :status, :now, :now, :total, :currency
                 FROM (SELECT nextval('client_order_seq') AS n) seq
                 RETURNING id
                 """)

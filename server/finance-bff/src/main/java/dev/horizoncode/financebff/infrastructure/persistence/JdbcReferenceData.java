@@ -27,21 +27,25 @@ public class JdbcReferenceData implements ReferenceDataPort {
              GREATEST(COALESCE(p.quantity, 0) - COALESCE(o.selling, 0), 0) AS held
       FROM instrument i
       LEFT JOIN position p ON p.symbol = i.symbol AND p.client_id = :client
-      LEFT JOIN (SELECT symbol, SUM(quantity) AS selling FROM client_order
-                 WHERE client_id = :client AND side = 'SELL' AND status = 'OPEN'
+      LEFT JOIN (SELECT symbol, SUM(quantity - filled_quantity) AS selling FROM client_order
+                 WHERE client_id = :client AND side = 'SELL' AND status IN ('OPEN', 'PARTIALLY_EXECUTED')
                  GROUP BY symbol) o ON o.symbol = i.symbol
       """;
 
   /**
-   * Buying power (BR-9): cash minus what the client's open buy orders on that account reserve.
-   * An executed or cancelled order no longer reserves anything.
+   * Buying power (BR-9): cash minus what the client's open buy orders on that account reserve. An
+   * open buy reserves the share of its estimate still to execute (same rounding as
+   * OrderAmendment.remainingShare); an executed or cancelled order reserves nothing.
    */
   private static final String CASH_ACCOUNTS =
       """
       SELECT a.id, a.name, a.currency, a.available - COALESCE(r.reserved, 0) AS available
       FROM cash_account a
-      LEFT JOIN (SELECT client_id, cash_account_id, total_currency, SUM(estimated_total) AS reserved FROM client_order
-                 WHERE side = 'BUY' AND status = 'OPEN' GROUP BY client_id, cash_account_id, total_currency) r
+      LEFT JOIN (SELECT client_id, cash_account_id, total_currency,
+                        SUM(ROUND(estimated_total * (quantity - filled_quantity) / quantity, 2)) AS reserved
+                 FROM client_order
+                 WHERE side = 'BUY' AND status IN ('OPEN', 'PARTIALLY_EXECUTED')
+                 GROUP BY client_id, cash_account_id, total_currency) r
              ON r.cash_account_id = a.id AND r.client_id = a.client_id AND r.total_currency = a.currency
       """;
 

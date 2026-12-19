@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlaceOrder {
 
   private final PreviewStorePort previews;
+  private final SettleOrders settle;
   private final OrderChecks checks;
   private final CoreBankingGateway coreBank;
   private final CurrentClientPort currentClient;
@@ -25,12 +26,14 @@ public class PlaceOrder {
 
   public PlaceOrder(
       PreviewStorePort previews,
+      SettleOrders settle,
       OrderChecks checks,
       CoreBankingGateway coreBank,
       CurrentClientPort currentClient,
       PreviewPolicy policy,
       Clock clock) {
     this.previews = previews;
+    this.settle = settle;
     this.checks = checks;
     this.coreBank = coreBank;
     this.currentClient = currentClient;
@@ -53,6 +56,10 @@ public class PlaceOrder {
   public Result execute(String previewId, boolean consentAccepted) {
     String clientId = currentClient.clientId();
     Instant now = clock.instant();
+    // Lock order, the same on every path that takes both: the client's open orders (settle), then the
+    // preview-creation advisory lock, then the preview row. Settling here first, before locking the
+    // preview, keeps a confirmation and a new review in another tab from deadlocking.
+    settle.settle(clientId);
     PreviewStorePort.StoredPreview preview =
         PreviewAccess.usable(
             previews.lockForConfirmation(clientId, previewId).orElseThrow(() -> new PreviewNotFoundException(previewId)),
