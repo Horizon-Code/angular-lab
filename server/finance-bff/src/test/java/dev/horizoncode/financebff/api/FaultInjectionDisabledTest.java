@@ -39,4 +39,31 @@ class FaultInjectionDisabledTest {
             .contentType(MediaType.APPLICATION_JSON).content("{\"previewId\":\"%s\",\"consentAccepted\":false}".formatted(id)))
         .andExpect(jsonPath("$.outcome").value("accepted"));
   }
+
+  @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
+  @Autowired dev.horizoncode.financebff.support.MutableClock clock;
+
+  @Test
+  void order_list_scenarios_are_ignored_too() throws Exception {
+    var client = dev.horizoncode.financebff.support.TestData.newClient(jdbc, "5000");
+    dev.horizoncode.financebff.support.TestClient.use(client.id());
+    clock.fixAt(java.time.Instant.parse("2026-12-19T10:00:00Z"));
+    try {
+      String body = mvc.perform(post("/api/finance/orders/previews").contentType(MediaType.APPLICATION_JSON)
+              .content(dev.horizoncode.financebff.support.TestData.draft("VWCE", "buy", "market", "1", null, client.cashAccountId())))
+          .andReturn().getResponse().getContentAsString();
+      String previewId = com.jayway.jsonpath.JsonPath.read(body, "$.previewId");
+      String placed = mvc.perform(post("/api/finance/orders").header("X-Lab-Scenario", "place-held")
+              .contentType(MediaType.APPLICATION_JSON).content("{\"previewId\":\"%s\",\"consentAccepted\":false}".formatted(previewId)))
+          .andReturn().getResponse().getContentAsString();
+      String orderId = com.jayway.jsonpath.JsonPath.read(placed, "$.orderId");
+
+      clock.fixAt(java.time.Instant.parse("2026-12-19T10:00:10Z"));
+      mvc.perform(get("/api/finance/orders").header("X-Lab-Scenario", "orders-empty")).andExpect(jsonPath("$.length()").value(1));
+      mvc.perform(get("/api/finance/orders/" + orderId)).andExpect(jsonPath("$.status").value("executed")); // not held
+    } finally {
+      clock.reset();
+      dev.horizoncode.financebff.support.TestClient.reset();
+    }
+  }
 }

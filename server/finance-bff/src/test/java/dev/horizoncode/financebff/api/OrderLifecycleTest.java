@@ -191,6 +191,55 @@ class OrderLifecycleTest {
     mvc.perform(get(ORDERS)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   }
 
+  @Test
+  void aSellThatExecutesPaysCashLessTheFeeAndReducesThePosition() throws Exception {
+    TestData.givePosition(jdbc, client, symbol, "10");
+    String id = place("sell", "limit", "4", "100"); // market 100 ≥ limit 100: executes in two halves
+
+    after(Duration.ofSeconds(5));
+    order(id).andExpect(jsonPath("$.status").value("partially-executed")).andExpect(jsonPath("$.executedQuantity").value(2));
+    assertThat(cash()).isEqualByComparingTo("5198.50"); // +200, minus the whole order's fee (1.50), once
+    assertThat(position()).isEqualByComparingTo("8");
+    java.util.List<Object> held =
+        JsonPath.read(
+            mvc.perform(get("/api/finance/instruments")).andReturn().getResponse().getContentAsString(),
+            "$[?(@.symbol == '" + symbol + "')].held");
+    assertThat(new BigDecimal(held.get(0).toString())).as("8 held minus the 2 this sell still holds back").isEqualByComparingTo("6");
+
+    int v = version(id);
+    modify(id, "11", null, v).andExpect(status().is(422)).andExpect(jsonPath("$.reason").value("position-exceeded")); // 9 to go > 6 + 2
+    modify(id, "10", null, v).andExpect(status().isOk()).andExpect(jsonPath("$.remainingQuantity").value(8)); // 8 to go = 6 + 2
+
+    after(Duration.ofSeconds(65));
+    order(id).andExpect(jsonPath("$.status").value("executed")).andExpect(jsonPath("$.executedQuantity").value(10));
+    assertThat(position()).isZero();
+    assertThat(cash()).isEqualByComparingTo("5998.50"); // 1,000 of sales minus one 1.50 fee
+  }
+
+  @Test
+  void anExecutionInAnotherCurrencyIsConvertedToTheCashAccountsCurrency() throws Exception {
+    symbol = "U" + System.nanoTime() % 100000;
+    jdbc.sql("INSERT INTO instrument (symbol, name, price, currency, tick_size, display_order) VALUES (:s, :n, 100, 'USD', 0.01, 999)")
+        .param("s", symbol)
+        .param("n", "Test USD instrument " + symbol)
+        .update();
+    String id = place("buy", "market", "2", null);
+    after(Duration.ofSeconds(5));
+    order(id).andExpect(jsonPath("$.status").value("executed")).andExpect(jsonPath("$.feesCharged.currency").value("EUR"));
+    assertThat(cash()).isEqualByComparingTo("4814.50"); // 200 USD × 0.92 = 184.00 EUR + 1.50 EUR fee
+
+    String pence = "P" + System.nanoTime() % 100000;
+    jdbc.sql("INSERT INTO instrument (symbol, name, price, currency, tick_size, display_order) VALUES (:s, :n, 1000, 'GBp', 0.5, 999)")
+        .param("s", pence)
+        .param("n", "Test GBp instrument " + pence)
+        .update();
+    symbol = pence;
+    String gbp = place("buy", "market", "10", null);
+    after(Duration.ofSeconds(10));
+    order(gbp).andExpect(jsonPath("$.status").value("executed")).andExpect(jsonPath("$.tradingCurrency").value("GBp"));
+    assertThat(cash()).isEqualByComparingTo("4696.00"); // 10,000 GBp = 100 GBP × 1.17 = 117.00 EUR + 1.50 EUR fee
+  }
+
   // ── modify ──
 
   @Test

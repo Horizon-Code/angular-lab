@@ -2,6 +2,7 @@ package dev.horizoncode.financebff.infrastructure.faults;
 
 import dev.horizoncode.financebff.application.CoreBankingGateway;
 import dev.horizoncode.financebff.infrastructure.corebank.SimulatedCoreBanking;
+import java.math.BigDecimal;
 import java.time.Instant;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
@@ -43,9 +44,9 @@ class FaultInjectingCoreBanking implements CoreBankingGateway {
   }
 
   @Override
-  public java.math.BigDecimal executedQuantity(Execution order, java.math.BigDecimal marketPrice, Instant now) {
+  public BigDecimal executedQuantity(Execution order, BigDecimal marketPrice, Instant now) {
     // place-held: this order never executes (any later request, whatever its scenario).
-    return held.isHeld(order.orderId()) ? java.math.BigDecimal.ZERO : delegate.executedQuantity(order, marketPrice, now);
+    return held.isHeld(order.orderId()) ? BigDecimal.ZERO : delegate.executedQuantity(order, marketPrice, now);
   }
 
   @Override
