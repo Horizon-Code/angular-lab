@@ -93,7 +93,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations['list'];
     put?: never;
     post: operations['place'];
     delete?: never;
@@ -145,6 +145,38 @@ export interface paths {
     put?: never;
     post?: never;
     delete: operations['discard'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/finance/orders/{orderId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['modify'];
+    trace?: never;
+  };
+  '/api/finance/orders/{orderId}/cancellation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['cancel'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -225,12 +257,61 @@ export interface components {
       /** @enum {string} */
       currency: 'EUR' | 'USD' | 'GBP' | 'CHF' | 'GBp';
     };
+    Order: {
+      /** @description Average price of what executed, in the trading currency. Absent until something executes. */
+      averageExecutedPrice?: number;
+      /** @description True while it can be modified or cancelled (open or partly executed). */
+      changeable: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description Estimated total of the whole order, in the cash account's currency. */
+      estimatedTotal: components['schemas']['Money'];
+      /** @description Quantity the bank has executed so far. */
+      executedQuantity: number;
+      /** @description Fees charged so far (once, at the first execution). */
+      feesCharged: components['schemas']['Money'];
+      instrumentName: string;
+      /** @description The order's reference, e.g. ORD-000042. */
+      orderId: string;
+      /** @description Limit or stop price, in the trading currency. Absent at market. */
+      price?: number;
+      /** @description Total quantity of the order. */
+      quantity: number;
+      /** @description Quantity still to execute (0 once executed or cancelled). */
+      remainingQuantity: number;
+      /** @enum {string} */
+      side: 'buy' | 'sell';
+      /** @enum {string} */
+      status: 'open' | 'partially-executed' | 'executed' | 'cancelled';
+      symbol: string;
+      /**
+       * @description The instrument's trading currency: price and averageExecutedPrice are in it (GBp is not GBP).
+       * @enum {string}
+       */
+      tradingCurrency: 'EUR' | 'USD' | 'GBP' | 'CHF' | 'GBp';
+      /** @enum {string} */
+      type: 'market' | 'limit' | 'stop';
+      /** Format: date-time */
+      updatedAt: string;
+      /**
+       * Format: int32
+       * @description Changes with every change to the order. Send it back to modify or cancel: a stale version gets 409.
+       */
+      version: number;
+    };
     OrderAccepted: {
       orderId: string;
       /** @enum {string} */
       outcome: 'accepted';
       /** @enum {string} */
       status: 'open' | 'executed';
+    };
+    OrderCancellation: {
+      /**
+       * Format: int32
+       * @description The order's version as last read.
+       */
+      expectedVersion: number;
     };
     OrderDraftRequest: {
       cashAccountId: string;
@@ -242,6 +323,17 @@ export interface components {
       symbol: string;
       /** @enum {string} */
       type: 'market' | 'limit' | 'stop';
+    };
+    OrderModification: {
+      /**
+       * Format: int32
+       * @description The order's version as last read.
+       */
+      expectedVersion: number;
+      /** @description New limit or stop price. Omit to keep the current one; never at market; a partly executed order keeps its price. */
+      price?: number;
+      /** @description New TOTAL quantity: what already executed plus what should still execute. */
+      quantity: number;
     };
     PlaceOrderRequest: {
       /** @description True when the client accepted the document the preview asked for. */
@@ -310,6 +402,8 @@ export interface components {
         | 'position-exceeded'
         | 'consent-required'
       )[];
+      /** @description Order changes (409, 422): the order as it is now. */
+      order?: components['schemas']['Order'];
       /** @description 409 when the preview placed an order. */
       orderId?: string;
       /**
@@ -318,7 +412,7 @@ export interface components {
        */
       orderStatus?: 'open' | 'executed';
       /**
-       * @description 409 when the preview was rejected at confirmation.
+       * @description 409 when the preview was rejected at confirmation; 422 when the bank refused an order modification.
        * @enum {string}
        */
       reason?:
@@ -330,7 +424,7 @@ export interface components {
       /** Format: int32 */
       status: number;
       title: string;
-      /** @description /problems/invalid-draft · /problems/malformed-request · /problems/preview-not-found · /problems/preview-already-used · /problems/preview-expired · /problems/server-error */
+      /** @description /problems/invalid-draft · /problems/malformed-request · /problems/preview-not-found · /problems/preview-already-used · /problems/preview-expired · /problems/server-error · /problems/unauthenticated · /problems/forbidden · /problems/no-client-profile · /problems/order-not-found · /problems/order-changed · /problems/order-not-changeable · /problems/invalid-amendment · /problems/amendment-rejected */
       type: string;
     };
     /** @description A business rejection: not an error, an outcome with a reason. */
@@ -459,6 +553,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SignOut'];
+        };
+      };
+    };
+  };
+  list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The client's orders, newest first; empty when there are none. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Order'][];
         };
       };
     };
@@ -669,6 +783,143 @@ export interface operations {
         };
       };
       /** @description Already confirmed. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The order. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Order'];
+        };
+      };
+      /** @description Unknown or someone else's. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  modify: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderModification'];
+      };
+    };
+    responses: {
+      /** @description The modified order. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Order'];
+        };
+      };
+      /** @description Malformed, or breaks the modification rules (detail says which; issues for quantity). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Unknown or someone else's. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed since read (order-changed) or no longer changeable (order-not-changeable): the body carries the order as it is now. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The bank refused the modification (reason); the order stays as it was and is in the body. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  cancel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderCancellation'];
+      };
+    };
+    responses: {
+      /** @description The cancelled order. What had already executed stays executed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Order'];
+        };
+      };
+      /** @description Unknown or someone else's. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed since read, or already executed or cancelled: the body carries the order as it is now. */
       409: {
         headers: {
           [name: string]: unknown;
