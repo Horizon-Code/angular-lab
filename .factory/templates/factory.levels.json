@@ -21,7 +21,7 @@
   "sharedPackages": [
     {
       "name": "@angular/core",
-      "pattern": "/_angular_core[.-][^/_]*\\.js$"
+      "pattern": "/_angular_core(\\.[A-Za-z0-9_-]+)?\\.js(\\?.*)?$"
     }
   ],
   "remoteDown": [

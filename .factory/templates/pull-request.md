@@ -33,4 +33,4 @@ Entry contract (if the feature crosses micro-frontends): see the spec section.
 
 spec-writer → implementer → reviewer (rounds: n) → tester
 
-Merged by: <person> | delegated (conditions met: reviewer approved, CI green, `main` protected)
+Merged by: <person> | delegated (conditions met: reviewer approved, every check green including external ones, `main` protected)

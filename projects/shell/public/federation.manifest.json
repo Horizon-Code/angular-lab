@@ -1,1 +1,19 @@
-{ "finance-shell": "http://localhost:4201/remoteEntry.json" }
+{
+  "remotes": {
+    "finance-shell": {
+      "entry": "http://localhost:4201/remoteEntry.json",
+      "path": "finance",
+      "label": "Finance",
+      "order": 1,
+      "summary": "Banking and crypto journeys: buy and sell, orders, accounts.",
+      "items": ["Banking", "Crypto (soon)"]
+    },
+    "health-shell": {
+      "path": "health",
+      "label": "Health",
+      "order": 2,
+      "summary": "A sibling industry with its own products, added without touching Finance.",
+      "items": ["Appointments", "Prescriptions"]
+    }
+  }
+}

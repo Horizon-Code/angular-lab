@@ -1,1 +1,17 @@
-{ "finance-banking": "http://localhost:4202/remoteEntry.json" }
+{
+  "remotes": {
+    "finance-banking": {
+      "entry": "http://localhost:4202/remoteEntry.json",
+      "path": "banking",
+      "label": "Banking",
+      "order": 1,
+      "summary": "Buy and sell equities and ETFs; follow, modify and cancel your orders."
+    },
+    "finance-crypto": {
+      "path": "crypto",
+      "label": "Crypto",
+      "order": 2,
+      "summary": "Buy and sell crypto assets."
+    }
+  }
+}

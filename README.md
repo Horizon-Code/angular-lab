@@ -22,8 +22,8 @@ The browser sees **one origin**: the three apps and `/api/finance` are served fr
 
 | Level | App | Port | Role |
 |---|---|---|---|
-| 1 | `shell` | 4200 | Root host. Initialises Native Federation once and loads industries from `federation.manifest.json`. |
-| 2 | `finance-shell` | 4201 | Industry micro-frontend. Exposed to the root as `./routes`, and a host for finance products, resolved from its own `finance.manifest.json`. |
+| 1 | `shell` | 4200 | Root host. Initialises Native Federation once. Its routes and menu are built from `federation.manifest.json`: it knows no industry by name. |
+| 2 | `finance-shell` | 4201 | Industry micro-frontend. Exposed to the root as `./routes`, and a host for finance products: routes and menu built from its own `finance.manifest.json`. |
 | 3 | `finance-banking` | 4202 | Product: order ticket for equities and ETFs. Exposed to the Finance shell as `./routes`. |
 
 Adding an industry is adding a sibling level-2 app; it never touches another industry. Each app deploys on its own and also runs standalone.
@@ -33,6 +33,7 @@ Adding an industry is adding a sibling level-2 app; it never touches another ind
 - **One federation runtime.** Only the bootstrapped app calls `initFederation()`. Its instance is provided through Angular DI (`FEDERATION` token in `@lab/shared-ui`), so a nested host registers its products with `initRemoteEntry` instead of initialising federation again. See [`load-remote-routes.ts`](libs/shared/ui/src/load-remote-routes.ts).
 - **Architecture as an executable contract.** [Sheriff](https://github.com/softarc-consulting/sheriff) (Angular Architects) enforces the factory's three universal rules — no app imports another, the domain depends only on domain code, test support never reaches production — plus this lab's permission table: shared design, utilities and contracts for everyone; an industry's domain and security for that industry only; a product's domain and API client for that product only. A lint keeps Angular, RxJS, browser APIs and unapproved packages out of the domain. **Every rule that has a module today has a provoked violation that CI runs** (`npm run lint:provoke`): the rule must fail when broken, or the build fails. Agents can't edit these sensors; a person does. One of the original rules only became correct after a provoked test caught it being too permissive ([the spike](docs/spikes/2026-11-factory-layers.md)).
 - **Depth 2, on purpose.** Luca Mezzalira's boundary rules say micro-frontends should not nest (depth 1). This lab nests one level deeper deliberately, and only as a route-level vertical split: each level is a full host for its domain, nothing is composed at component level, at most three deployed units share a view, and every level fails soft. Whether the extra level pays off is what the v2 monolith-vs-federation measurement is for.
+- **Routes and menu are configuration.** Each host reads its own manifest at start-up: which remotes exist, where they are deployed, and the URL segment, label and order of each. The routes and the menu are built from that one list, so they can't drift apart. Adding an industry or a product changes a manifest and deploys that micro-frontend; no host is rebuilt. An announced remote with no deployment shows as "soon" and gets no route. Invalid entries are skipped with a logged reason instead of breaking the host. See [`remote-manifest.ts`](libs/shared/ui/src/remote-manifest.ts).
 - **Fail soft.** If a remote is down, its host renders an error card with retry; the rest of the app keeps working.
 
   ![Banking down: the Finance shell still works and shows an error card](docs/img/fail-soft.png)
@@ -88,7 +89,7 @@ server/
 infra/keycloak/       local/CI identity provider realm (demo users only)
 docs/learn/           one short study sheet per concept introduced
 .claude/agents/       spec-writer, implementer, reviewer, tester (from the factory)
-.factory/             pinned copy of the factory (main at aeb2785, after v0.3): house rules, workflow, knowledge, hooks, sensors
+.factory/             pinned copy of the factory (main at 84c2cc5): house rules, workflow, knowledge, hooks, sensors
 docs/domain/          finance rules the agents read (project knowledge, not factory knowledge)
 specs/                one spec per feature, written before the code
 ```
@@ -105,7 +106,8 @@ specs/                one spec per feature, written before the code
 - [x] One contract (OpenAPI → generated TypeScript) and shared reference cases run by both domains
 - [x] Banking: review and confirmation with a server-side, single-use preview (resume prompt, consent step, re-validation, cash reservations) — feature 2 through the factory's full flow, 42 E2E tests against the real stack
 - [x] Sign-in: OIDC (code flow + PKCE) in the BFF, server-side session in PostgreSQL, CSRF, a session per industry held by `finance-shell`; Keycloak locally and in CI (Entra ID in Azure: pending)
-- [ ] Banking: review step with server validation, consent, confirmation, order list (modify / cancel)
+- [x] Banking: order list, detail, modify and cancel (feature 3 through the factory's full flow); the simulated core bank executes orders; fees follow what executes
+- [x] Routes and menu from each host's manifest; the factory's smoke test of the three levels runs in CI (every level loads, one copy of Angular, each nested level fails soft)
 - [ ] Playwright E2E per acceptance criterion; CI preview deploys with a public URL
 
 **v2 — the same money flow, measured**

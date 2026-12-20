@@ -1,5 +1,5 @@
 {
-  "$comment": "Layer-4 declarations (angular-agent-factory). versionStrategy (exact | semver-major), packageJsonFiles (one per independently built app) and shared: shared-versions sensor. sourcePaths, storageWrappers (files allowed to touch storage), shellPaths (root shell code), platformEventPrefixes: micro-frontend lint.",
+  "$comment": "Layer-4 declarations (angular-agent-factory). versionStrategy (exact | semver-major), packageJsonFiles (one per independently built app) and shared: shared-versions sensor. sourcePaths, storageWrappers (files allowed to touch storage), shellPaths (root shell code), platformEventPrefixes: micro-frontend lint. remotePaths (optional): code that runs under a host, for the no-root-http-in-remote rule; by default everything but shellPaths. bootstrapEntries (optional): federation entry files that may import only the federation runtime; default projects/*/src/main.ts.",
   "versionStrategy": "exact",
   "packageJsonFiles": [
     "package.json"

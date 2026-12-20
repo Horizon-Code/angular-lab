@@ -91,7 +91,7 @@ export const config: SheriffConfig = {
     // EXAMPLE — layers inside an area.
     'type:feature': ['type:ui', 'type:domain', 'type:data-access', 'type:util', 'type:contracts'],
     'type:data-access': ['type:domain', 'type:util', 'type:contracts'],
-    'type:ui': ['type:ui', 'type:util'],
+    'type:ui': ['type:ui', 'type:util', 'type:contracts'],
     'type:util': ['type:util'],
     'type:contracts': ['type:contracts'],
     'type:testing': ['type:*'],
