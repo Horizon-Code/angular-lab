@@ -1,0 +1,112 @@
+# Gate G2 — Azure setup (done by Rubén)
+
+Everything here is done by a person, with their own sign-in. The agent never creates accounts,
+types passwords or stores secrets. What comes out of this guide are **identifiers** (ids and
+names, not secrets) that go into GitHub variables and the git-ignored `terraform.tfvars` files,
+plus four secret values that go straight into Key Vault.
+
+Decided by Rubén on 20 Dec 2026: Terraform; public demo on Container Apps with Neon's free
+database; AKS only for practice sessions; **10 EUR/month cap** for the whole subscription.
+
+> Not tried yet: the steps follow Microsoft's and Neon's documentation as of Dec 2026. If a
+> portal screen looks different, the name of the setting is what matters.
+
+## 0. Tools on your machine
+
+`az` (Azure CLI), `terraform` ≥ 1.17, `helm` ≥ 4, `kubectl`, `kubelogin`, `jq`.
+
+## 1. Subscription
+
+1. Create an Azure account (the new-account credit covers the first month of practice).
+2. `az login`, then `az account show --query "{subscription:id, tenant:tenantId}"` → note both.
+3. Your own user's object id: `az ad signed-in-user show --query id -o tsv` → note it.
+
+## 2. Where Terraform keeps its state
+
+```bash
+az group create -n rg-angular-lab-tfstate -l westeurope
+SA=angularlabtf$RANDOM            # must be globally unique; note the name
+az storage account create -n $SA -g rg-angular-lab-tfstate -l westeurope \
+  --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false \
+  --allow-shared-key-access false
+az storage container create -n tfstate --account-name $SA --auth-mode login
+az storage account blob-service-properties update -n $SA -g rg-angular-lab-tfstate --enable-versioning true
+```
+
+Copy `infra/terraform/backend.hcl.example` to `infra/terraform/backend.hcl` with that name.
+Give yourself access to the state: role **Storage Blob Data Contributor** on the storage account.
+
+## 3. An identity for GitHub Actions, without passwords
+
+1. Entra ID → App registrations → New: `angular-lab-github-deploy`. Note its **client id**.
+2. In it: Certificates & secrets → **Federated credentials** → GitHub Actions:
+   organization `Horizon-Code`, repository `angular-lab`, entity **Branch** `main`.
+   (No client secret: GitHub proves who it is with a short-lived token.)
+3. Roles for it, on the subscription:
+   - **Contributor**.
+   - **Role Based Access Control Administrator**, constrained (portal option "Allow user to only
+     assign selected roles") to: *Key Vault Secrets User*, *Key Vault Secrets Officer*,
+     *Azure Kubernetes Service RBAC Cluster Admin*.
+   - **Storage Blob Data Contributor** on the state storage account.
+
+## 4. GitHub variables (identifiers, not secrets)
+
+Repository → Settings → Secrets and variables → Actions → **Variables**:
+`AZURE_CLIENT_ID` (step 3), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TF_STATE_STORAGE_ACCOUNT`.
+
+## 5. The database (Neon, free plan)
+
+Create a Neon project in a European region (no credit card). From its connection details note:
+host, database, user, password. The JDBC URL is
+`jdbc:postgresql://<host>/<database>?sslmode=require`.
+
+## 6. Sign-in for the lab (finance-bff's client)
+
+1. Entra ID → App registrations → New: `angular-lab-finance-bff`, single tenant. Note its
+   **client id**. Redirect URI (type Web) comes in step 8, once the address exists.
+2. Certificates & secrets → New client secret, **6 months**. Copy the value now (it is shown
+   once); it goes into Key Vault in step 8 and nowhere else.
+
+## 7. First apply
+
+Fill `infra/terraform/public/terraform.tfvars` from the `.example` next to it (tenant, client id,
+your object id, your e-mail for the budget). Then, from `infra/terraform`:
+
+```bash
+terraform -chdir=public init -backend-config=../backend.hcl
+# The Key Vault first, so its secrets exist before the apps that read them:
+terraform -chdir=public apply -target=azurerm_key_vault.this -target=azurerm_role_assignment.secret_admins
+```
+
+## 8. Secrets into Key Vault, then everything else
+
+```bash
+KV=$(terraform -chdir=public output -raw key_vault_name)
+az keyvault secret set --vault-name $KV -n database-url      --value 'jdbc:postgresql://…?sslmode=require'
+az keyvault secret set --vault-name $KV -n database-user     --value '<neon user>'
+az keyvault secret set --vault-name $KV -n database-password --value '<neon password>'
+az keyvault secret set --vault-name $KV -n oidc-client-secret --value '<value from step 6>'
+terraform -chdir=public apply
+terraform -chdir=public output public_url
+```
+
+Back in `angular-lab-finance-bff` → Authentication → Web redirect URI:
+`<public_url>/api/finance/login/oauth2/code/lab-idp`, and front-channel logout URL `<public_url>/`.
+
+## 9. Check the budget
+
+Cost Management → Budgets: `budget-angular-lab`, 10 EUR, alerts at 50 % and 80 % (actual) and
+100 % (forecast) to your e-mail.
+
+## AKS practice sessions
+
+`infra/terraform/aks-practice/terraform.tfvars` from its `.example` (your object id), then
+`infra/scripts/aks-practice.sh up`, practise, and `infra/scripts/aks-practice.sh down`.
+`stop` pauses it instead (disks are still charged; nodes are not).
+
+## Still open before the demo is public
+
+- Demo users in Entra ID and their link to the demo bank client (the current V4 migration links
+  the Keycloak users only).
+- Publishing the images to GitHub Container Registry and the deploy workflow (`.github`, needs
+  Rubén's approval).

@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (git-ignored).
+admin_object_ids = ["<your Entra user object id>"]
+# defender_enabled = true   # only for the Defender for Containers session

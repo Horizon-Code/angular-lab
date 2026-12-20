@@ -1,0 +1,5 @@
+# Copy to backend.hcl (git-ignored) with the names from the G2 guide, then:
+#   terraform -chdir=public init -backend-config=../backend.hcl
+resource_group_name  = "rg-angular-lab-tfstate"
+storage_account_name = "<your state storage account>"
+container_name       = "tfstate"
