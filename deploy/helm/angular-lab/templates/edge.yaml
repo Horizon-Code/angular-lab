@@ -1,0 +1,54 @@
+# The single entry: one origin for the three apps, the API and (dev/CI) the sign-in.
+# In Azure this role is played by the ingress (phase 10); the routes stay the same.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: edge
+  labels: {{- include "lab.labels" . | nindent 4 }}
+data:
+  default.conf: |
+{{ include "lab.edgeConf" . | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge
+  labels: {{- include "lab.labels" . | nindent 4 }}
+    app.kubernetes.io/name: edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: edge }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: edge }
+      annotations:
+        # The routes only change with a release: restart the edge when they do.
+        checksum/config: {{ include "lab.edgeConf" . | sha256sum | trunc 16 }}
+    spec:
+      containers:
+        - name: nginx
+          image: {{ .Values.images.edge }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: 8080 }]
+          {{- include "lab.webSecurity" . | nindent 10 }}
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20 }
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: edge }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: edge
+  labels: {{- include "lab.labels" . | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: edge }
+  ports: [{ name: http, port: 8080, targetPort: http }]

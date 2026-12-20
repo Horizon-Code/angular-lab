@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, resource, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FinanceApi, injectPendingPreview, injectTicketData, OrderDraftRequest, Preview, RejectionReason } from '@lab/finance-data-access';
 import { LabButton } from '@lab/shared-ui';
+import { bankingFeatures } from './features';
 import { focusOnChange } from './focus-on-change';
 import { MoneyPipe } from './money.pipe';
 import { OrderFlow } from './order-flow';
@@ -35,7 +36,9 @@ type Discarding = 'idle' | 'busy' | 'failed';
   template: `
     <h1 #heading tabindex="-1" [attr.data-focus]="formShown() ? '' : null">Buy or sell</h1>
     <!-- Spec banking-orders, entry points: in every state of the ticket. -->
-    <p class="orders-link"><a routerLink="orders">Your orders</a></p>
+    @if (features.value()?.ordersList) {
+      <p class="orders-link"><a routerLink="orders">Your orders</a></p>
+    }
     @switch (entry()) {
       @case ('checking') {
         <p class="state" role="status">Checking for an order in progress…</p>
@@ -140,6 +143,8 @@ type Discarding = 'idle' | 'busy' | 'failed';
   `,
 })
 export class TicketPage {
+  /** Feature flags (features.json): the order list can ship hidden. */
+  protected readonly features = resource({ loader: () => bankingFeatures() });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(FinanceApi);

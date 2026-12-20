@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, linkedSignal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, resource } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,6 +17,7 @@ import {
 import { majorOf, stepPosition, StepPosition } from '@lab/finance-domain';
 import { LabButton } from '@lab/shared-ui';
 import { map } from 'rxjs';
+import { bankingFeatures } from './features';
 import { focusOnChange } from './focus-on-change';
 import { MoneyPipe } from './money.pipe';
 import { OrderFlow } from './order-flow';
@@ -144,7 +145,9 @@ type Placing = 'idle' | 'busy' | 'failed';
           <h2 data-focus tabindex="-1">Order placed</h2>
           <p>Reference: {{ v.orderId }}</p>
           <p>Status: {{ statusText[v.orderStatus] }}</p>
-          <p><a routerLink="orders" [relativeTo]="route.parent">View your orders</a></p>
+          @if (features.value()?.ordersList) {
+            <p><a routerLink="orders" [relativeTo]="route.parent">View your orders</a></p>
+          }
         </section>
       }
       @case ('already-placed') {
@@ -152,7 +155,9 @@ type Placing = 'idle' | 'busy' | 'failed';
           <h2 data-focus tabindex="-1">This order has already been placed</h2>
           <p>Reference: {{ v.orderId }}</p>
           <p>Status: {{ statusText[v.orderStatus] }}</p>
-          <p><a routerLink="orders" [relativeTo]="route.parent">View your orders</a></p>
+          @if (features.value()?.ordersList) {
+            <p><a routerLink="orders" [relativeTo]="route.parent">View your orders</a></p>
+          }
         </section>
       }
       @case ('rejected') {
@@ -190,6 +195,8 @@ type Placing = 'idle' | 'busy' | 'failed';
   `,
 })
 export class ReviewPage {
+  /** Feature flags (features.json): the order list can ship hidden. */
+  protected readonly features = resource({ loader: () => bankingFeatures() });
   private readonly router = inject(Router);
   protected readonly route = inject(ActivatedRoute);
   private readonly api = inject(FinanceApi);

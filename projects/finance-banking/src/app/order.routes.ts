@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { ordersListEnabled } from './features';
 import { OrderPage } from './order-page';
 import { OrdersPage } from './orders-page';
 import { ReviewPage } from './review-page';
@@ -21,9 +22,11 @@ export const orderRoutes: Routes = [
   { path: 'review', pathMatch: 'full', redirectTo: '' },
   { path: 'review/:previewId', component: ReviewPage, data: { step: 'review' }, title: 'Review your order · Banking' },
   { path: 'review/:previewId/documents', component: ReviewPage, data: { step: 'documents' }, title: 'Documents · Banking' },
-  { path: 'orders', component: OrdersPage, title: 'Your orders · Banking' },
+  // Behind the ordersList feature flag (features.json): hidden, these URLs do not exist.
+  { path: 'orders', canMatch: [ordersListEnabled], component: OrdersPage, title: 'Your orders · Banking' },
   {
     path: 'orders/:orderId',
+    canMatch: [ordersListEnabled],
     component: OrderPage,
     title: 'Order · Banking',
     children: [

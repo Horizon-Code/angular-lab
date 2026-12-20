@@ -1,0 +1,11 @@
+# Values for the CI cluster (kind): the images built by the job, tagged "ci".
+images:
+  pullPolicy: Never
+  shell: angular-lab/shell:ci
+  financeShell: angular-lab/finance-shell:ci
+  financeBanking: angular-lab/finance-banking:ci
+bff:
+  blue:
+    image: angular-lab/finance-bff:ci
+  green:
+    image: angular-lab/finance-bff:ci
