@@ -28,6 +28,8 @@ variable "bff" {
       1. deploy = the idle colour with the new {suffix, image}; it starts at 0 %, reachable
          through its label (<app>---<label>) for checks;
       2. active = that colour. Rolling back is setting active back: the old revision is still running.
+    Any change to finance-bff (image, env, profiles) needs a new suffix: a revision can't change.
+    Old revisions stay active at 0 % (free while scaled to zero); deactivate them now and then.
   EOT
   type = object({
     active   = string
