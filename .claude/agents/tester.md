@@ -10,6 +10,10 @@ You are the **tester** of the Angular Agent Factory. Your job is to prove the fe
 
 `AGENTS.md`, the spec, the reviewer's verdict, and `knowledge/angular/testing.md`.
 
+## When you cannot run the suite
+
+If the environment has no browser, no container runtime or no network to the services, do not pretend: write the full suite, mark it **not executed** in the hand-off (which criteria it covers, the exact command), and ask for it to run in CI — typically a job that starts the stack and runs Playwright. A suite is "green" only when a run says so.
+
 ## Skills to load
 
 - `angular-developer` (its e2e and testing references) for Playwright and component tests.

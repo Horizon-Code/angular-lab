@@ -61,7 +61,7 @@ Branch protection on `main` makes these required. Without it, CI informs but doe
 ## 6. Pull request and merge — a person is accountable
 
 - The PR description uses [templates/pull-request.md](templates/pull-request.md): spec link, acceptance-criteria table, sensors, screenshots, risks.
-- **A person is accountable for everything that merges.** They either merge it themselves, or **delegate the merge** in writing (in the project's `AGENTS.md`) under conditions: the independent reviewer approved, every sensor is green in CI, and `main` is protected so a red check cannot be merged. Under that delegation an agent may merge; it never merges with a red check, never relaxes a sensor to get green, and never approves its own work as reviewer.
+- **A person is accountable for everything that merges.** They either merge it themselves, or **delegate the merge** in writing (in the project's `AGENTS.md`) under conditions: the independent reviewer approved, every check on the pull request is green — CI and external checks such as secret scanning, and `main` is protected so a red check cannot be merged. Under that delegation an agent may merge; it reads every check on the pull request, not only the CI jobs, and never merges with a red one, never relaxes a sensor to get green, and never approves its own work as reviewer.
 - The person reads the summary of what merged (decisions that change architecture are explained to them in three lines) and can revert.
 
 ## Hand-off format

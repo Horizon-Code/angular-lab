@@ -16,6 +16,23 @@ import { readLevels } from './smoke-levels.config.mjs';
 const cfg = readLevels(process.env.FACTORY_LEVELS ?? 'factory.levels.json');
 const url = (path) => new URL(path, cfg.baseUrl).toString();
 
+// When a test fails, show what the browser said: most federation failures only
+// appear in the console (a remote that 404s, a shared package that does not resolve).
+const browserErrors = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  const errors = [];
+  browserErrors.set(page, errors);
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
+  page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url()} (${r.failure()?.errorText})`));
+});
+test.afterEach(async ({ page }, testInfo) => {
+  const errors = browserErrors.get(page) ?? [];
+  if (testInfo.status !== testInfo.expectedStatus && errors.length) {
+    console.log(`\n[browser] ${testInfo.title}\n  ${errors.slice(0, 20).join('\n  ')}`);
+  }
+});
+
 test.describe('factory · micro-frontend levels', () => {
   for (const level of cfg.levels) {
     test(`level "${level.name}" loads at ${level.path}`, async ({ page }) => {
@@ -27,7 +44,9 @@ test.describe('factory · micro-frontend levels', () => {
   test('one copy of each shared package across all levels', async ({ page }) => {
     const loaded = new Set();
     page.on('response', (res) => {
-      if (res.request().resourceType() === 'script') loaded.add(res.url()); // full URL: the same file from two origins is two copies
+      // Any response, not only 'script': with es-module-shims (Native Federation's import-map
+      // polyfill) modules arrive as 'fetch'. Full URL: the same file from two origins is two copies.
+      if (res.ok()) loaded.add(res.url());
     });
     const deepest = cfg.levels[cfg.levels.length - 1];
     await page.goto(url(deepest.path));

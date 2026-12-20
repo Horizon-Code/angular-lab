@@ -25,6 +25,8 @@ export function bootstrap(federation: NativeFederationResult) {
 }
 ```
 
+**`main.ts` imports nothing shared.** Shared libraries (`@angular/*`, workspace mappings such as `libs/shared/*`) resolve through the import map that `initFederation()` sets up, so a static import of one in `main.ts` — even indirectly, through a helper that reads the manifest — fails with "Unable to resolve specifier". Keep `main.ts` to plain code and `import('./bootstrap')` for everything else. (Found when the factory's smoke test first ran against a real build.)
+
 `FEDERATION` is an `InjectionToken<NativeFederationResult>` in a shared library that every level may import (a contracts or util library; the loader helper usually lives next to it). A nested host never calls `initFederation()`: it injects the instance and registers the remotes it owns with `initRemoteEntry(url, name)`. Calling `initFederation()` a second time creates a second runtime, and "singletons" stop being single.
 
 `main.ts` of a level-2 app runs only when it is bootstrapped alone (inside the tree, the root loads its `./routes`, not its `main.ts`), so it may initialise its own runtime for standalone mode:
@@ -65,3 +67,5 @@ Remotes expose only `./routes` in `federation.config.js`. Components, services a
 - Declare the version strategy in `factory.federation.json` (`exact` or `semver-major`); `shared-versions.mjs` checks it in CI.
 - A platform service that holds state (session, language) is a singleton only if every level loads the same copy. The smoke test checks one copy of each shared package at runtime; do not assume it.
 - A per-area service (e.g. each area's own authentication) is provided in that area shell's routes, not in `root`, so areas do not share an instance by accident.
+- **The same for a product's HTTP services.** Inside the tree, `providedIn: 'root'` resolves to the host shell's root injector, whose `HttpClient` has none of the product's interceptors. angular-lab found it only with E2E: a confirmation timeout that worked in component tests (one `HttpClient`) silently disappeared in the federated app. Provide such services in the product's routes; a component test can reproduce the federation shape with a plain root `HttpClient` and the product's routes as a child.
+- **Angular's own root services are not scoped by a child `provideHttpClient(...)`.** The lab's second case: the XSRF token extractor lives in `root`, so `withXsrfConfiguration(...)` in a product's routes still read the shell's cookie. Anything the product configures its own way — CSRF extraction, session, auth headers — goes in an interceptor or service the product provides in its routes, and is tested in the federation shape. Review which Angular services a child configuration really reaches; do not assume.
