@@ -32,6 +32,11 @@ export interface RemoteMeta {
 export interface HostManifest {
   /** Valid entries only, sorted by order then label. */
   readonly remotes: readonly RemoteMeta[];
+  /**
+   * True when the manifest itself could not be read or is malformed: the host must say so (an
+   * error is never shown as "nothing here") and keep its routes failing soft.
+   */
+  readonly unavailable?: boolean;
 }
 
 export interface ParsedManifest {
@@ -62,7 +67,7 @@ export function parseHostManifest(raw: unknown): ParsedManifest {
   const problems: string[] = [];
   const remotes = (raw as { remotes?: unknown } | null)?.remotes;
   if (!remotes || typeof remotes !== 'object' || Array.isArray(remotes)) {
-    return { manifest: { remotes: [] }, problems: ['The manifest has no "remotes" object.'] };
+    return { manifest: { remotes: [], unavailable: true }, problems: ['The manifest has no "remotes" object.'] };
   }
   const valid: RemoteMeta[] = [];
   const paths = new Set<string>();
@@ -100,20 +105,20 @@ export function parseHostManifest(raw: unknown): ParsedManifest {
   return { manifest: { remotes: valid }, problems };
 }
 
-/** Fetches and validates a host's manifest. Never rejects: if it can't be read, the host has no remotes. */
+/** Fetches and validates a host's manifest. Never rejects: if it can't be read, the result says `unavailable`. */
 export async function fetchHostManifest(url: string | URL): Promise<HostManifest> {
   try {
     const response = await fetch(url);
     if (!response.ok) {
-      console.error(`Manifest ${url.toString()} answered ${response.status}: no remotes.`);
-      return { remotes: [] };
+      console.error(`Manifest ${url.toString()} answered ${response.status}.`);
+      return { remotes: [], unavailable: true };
     }
     const { manifest, problems } = parseHostManifest(await response.json());
     problems.forEach((p) => console.error(`Manifest ${url.toString()}: ${p}`));
     return manifest;
   } catch (error) {
-    console.error(`Manifest ${url.toString()} could not be read: no remotes.`, error);
-    return { remotes: [] };
+    console.error(`Manifest ${url.toString()} could not be read.`, error);
+    return { remotes: [], unavailable: true };
   }
 }
 

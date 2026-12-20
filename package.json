@@ -9,7 +9,7 @@
     "start:all": "npm run stack:up && npm start",
     "server:test": "cd server/finance-bff && ./mvnw -B verify",
     "build": "ng build shell && ng build finance-shell && ng build finance-banking",
-    "test": "npm run test:domain && ng test shell --watch=false && ng test finance-banking --watch=false",
+    "test": "npm run test:domain && ng test shell --watch=false && ng test finance-shell --watch=false && ng test finance-banking --watch=false",
     "test:domain": "vitest run --config vitest.domain.config.ts",
     "lint": "eslint .",
     "lint:arch": "sheriff verify",

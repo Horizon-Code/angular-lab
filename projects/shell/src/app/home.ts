@@ -10,6 +10,9 @@ import { HOST_MANIFEST } from '@lab/shared-ui';
     <h1>Industries</h1>
     <p class="lead">Each industry is its own micro-frontend, and a host for its products.</p>
     <ul class="grid">
+      @if (unavailable) {
+        <li role="alert">The list of industries can't be shown right now. Try again later.</li>
+      }
       @for (industry of industries; track industry.name) {
         <li class="card" [class.disabled]="!industry.entry">
           <h2>
@@ -42,5 +45,7 @@ import { HOST_MANIFEST } from '@lab/shared-ui';
   `,
 })
 export class Home {
-  protected readonly industries = inject(HOST_MANIFEST).remotes;
+  private readonly manifest = inject(HOST_MANIFEST);
+  protected readonly industries = this.manifest.remotes;
+  protected readonly unavailable = this.manifest.unavailable === true;
 }

@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { Routes } from '@angular/router';
 import { loadRemoteRoutes } from './load-remote-routes';
+import { RemoteError } from './remote-error';
 import { availableRemotes, HostManifest } from './remote-manifest';
 
 /** The manifest of the host this code runs in. */
@@ -18,7 +19,11 @@ export interface RoutesFromManifestOptions {
  * One lazy route per deployed remote, at its path, titled with its label. Routes and menu come
  * from the same manifest, so they cannot drift apart. Fail-soft loading as usual.
  */
-export function routesFromManifest(manifest: HostManifest, options: RoutesFromManifestOptions): Routes {
+export function routesFromManifest(manifest: HostManifest, options: RoutesFromManifestOptions & { readonly area?: string }): Routes {
+  if (manifest.unavailable) {
+    // The manifest could not be read: any deeper URL shows the fail-soft card, never a silent redirect.
+    return [{ path: '**', component: RemoteError, data: { area: options.area ?? 'This section' } }];
+  }
   return availableRemotes(manifest).map((remote) => ({
     path: remote.path,
     title: `${remote.label} · Angular Lab`,

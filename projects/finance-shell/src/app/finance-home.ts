@@ -9,6 +9,11 @@ import { financeProducts } from './product-manifest';
   template: `
     <h1>Finance</h1>
     <p class="lead">An industry micro-frontend that hosts its own products. Each product deploys on its own.</p>
+    @if (products.isLoading()) {
+      <p role="status">Loading products…</p>
+    } @else if (products.value()?.unavailable) {
+      <p role="alert">Finance products can't be shown right now. Try again later.</p>
+    } @else {
     <ul>
       @for (product of products.value()?.remotes ?? []; track product.name) {
         <li>
@@ -23,6 +28,7 @@ import { financeProducts } from './product-manifest';
         </li>
       }
     </ul>
+    }
   `,
   styles: `
     h1 { margin: 0 0 .25rem; }

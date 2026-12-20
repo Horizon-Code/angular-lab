@@ -11,3 +11,8 @@ export function financeProducts(): Promise<HostManifest> {
   manifest ??= fetchHostManifest(new URL('/finance.manifest.json', import.meta.url));
   return manifest;
 }
+
+/** Tests only: read the manifest again on the next call. */
+export function forgetFinanceProducts(): void {
+  manifest = undefined;
+}

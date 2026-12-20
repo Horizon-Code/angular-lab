@@ -41,8 +41,9 @@ describe('host manifest (routes and menu from configuration)', () => {
     expect(problems.join()).toContain('already used');
   });
 
-  it('a malformed file gives no remotes instead of breaking the host', () => {
-    expect(parseHostManifest(null).manifest.remotes).toEqual([]);
-    expect(parseHostManifest({ 'finance-shell': 'http://x' }).manifest.remotes).toEqual([]);
+  it('a malformed file gives no remotes and says it is unavailable, instead of breaking the host', () => {
+    expect(parseHostManifest(null).manifest).toEqual({ remotes: [], unavailable: true });
+    expect(parseHostManifest({ 'finance-shell': 'http://x' }).manifest.unavailable).toBe(true);
+    expect(parseHostManifest({ remotes: {} }).manifest.unavailable).toBeUndefined();
   });
 });

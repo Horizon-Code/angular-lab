@@ -27,8 +27,13 @@ import { financeProducts } from './product-manifest';
         <nav aria-label="Finance products">
           <p class="label">Finance</p>
           <a routerLink="./" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Overview</a>
-          <a routerLink="banking" routerLinkActive="active">Banking</a>
-          <span class="soon" aria-disabled="true">Crypto · soon</span>
+          @for (product of products.value()?.remotes ?? []; track product.name) {
+            @if (product.entry) {
+              <a [routerLink]="product.path" routerLinkActive="active">{{ product.label }}</a>
+            } @else {
+              <span class="soon" aria-disabled="true">{{ product.label }} · soon</span>
+            }
+          }
           @if (state.status === 'signed-in') {
             <div class="who">
               <p>Signed in as <strong>{{ state.user.name }}</strong></p>

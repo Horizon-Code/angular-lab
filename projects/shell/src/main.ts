@@ -8,12 +8,15 @@ import { initFederation } from '@angular-architects/native-federation';
 // the name → entry map; the manifest is validated, and routes and menu built, after start-up
 // (bootstrap.ts, with @lab/shared-ui).
 fetch('federation.manifest.json')
-  .then((response) => (response.ok ? response.json() : {}))
-  .catch(() => ({}))
+  .then((response) => (response.ok ? response.json() : null))
+  .catch(() => null)
   .then((raw: unknown) => {
     const remotes = (raw as { remotes?: Record<string, { entry?: unknown }> } | null)?.remotes ?? {};
     const entries = Object.fromEntries(
-      Object.entries(remotes).flatMap(([name, meta]) => (typeof meta?.entry === 'string' ? [[name, meta.entry]] : [])),
+      // Only http(s) entries: the same rule parseHostManifest applies, so a rejected entry is never fetched.
+      Object.entries(remotes).flatMap(([name, meta]) =>
+        typeof meta?.entry === 'string' && /^https?:\/\//.test(meta.entry) ? [[name, meta.entry]] : [],
+      ),
     );
     return initFederation(entries, { hostRemoteEntry: { url: './remoteEntry.json' } }).then((federation) =>
       import('./bootstrap').then((m) => m.bootstrap(federation, raw)),

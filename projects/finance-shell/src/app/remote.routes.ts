@@ -25,7 +25,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', component: FinanceHome, title: 'Finance · Angular Lab' },
       // One lazy route per deployed product, read from the manifest when finance is first opened.
-      { path: '', loadChildren: () => financeProducts().then((manifest) => routesFromManifest(manifest, { registerEntries: true })) },
+      { path: '', loadChildren: () => financeProducts().then((manifest) => routesFromManifest(manifest, { registerEntries: true, area: 'Finance products' })) },
     ],
   },
 ];
