@@ -15,6 +15,14 @@ resource "azurerm_resource_group" "this" {
   tags     = local.tags
 }
 
+# Defender for Containers is a plan of the whole subscription, billed per vCore of every
+# cluster while it is on. Switched on only with the flag; destroying it sets the plan back to Free.
+resource "azurerm_security_center_subscription_pricing" "containers" {
+  count         = var.defender_enabled ? 1 : 0
+  resource_type = "Containers"
+  tier          = "Standard"
+}
+
 resource "azurerm_log_analytics_workspace" "this" {
   count               = var.defender_enabled ? 1 : 0
   name                = "log-${var.name}-aks-practice"

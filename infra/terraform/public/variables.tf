@@ -11,35 +11,38 @@ variable "name" {
 }
 
 variable "images" {
-  description = "Images to deploy (GitHub Container Registry, public). One tag per build: build once, deploy many."
+  description = "Images of the micro-frontends (GitHub Container Registry, public). One tag per build: build once, deploy many. finance-bff's image is per colour (var.bff)."
   type = object({
     shell           = string
     finance_shell   = string
     finance_banking = string
-    finance_bff     = string
     edge            = optional(string, "nginxinc/nginx-unprivileged:1.31.7-alpine")
   })
 }
 
 variable "bff" {
   description = <<-EOT
-    Blue/green of finance-bff with Container Apps revisions. Each deploy creates a revision named
-    after its image (revision_suffix). Traffic goes 100 % to the active colour; the other one
-    stays active at 0 %, reachable through its label for checks, and is the instant rollback.
+    Blue/green of finance-bff with Container Apps revisions. Each colour is one revision
+    ({suffix, image}). "deploy" is the colour whose revision Terraform creates or keeps;
+    "active" is the colour that gets 100 % of the traffic. A release, in two applies:
+      1. deploy = the idle colour with the new {suffix, image}; it starts at 0 %, reachable
+         through its label (<app>---<label>) for checks;
+      2. active = that colour. Rolling back is setting active back: the old revision is still running.
   EOT
   type = object({
-    active       = string # "blue" or "green"
-    blue_suffix  = string
-    green_suffix = optional(string, "")
-    profiles     = optional(string, "")
+    active   = string
+    deploy   = string
+    blue     = object({ suffix = string, image = string })
+    green    = optional(object({ suffix = string, image = string }))
+    profiles = optional(string, "")
   })
   validation {
-    condition     = contains(["blue", "green"], var.bff.active)
-    error_message = "bff.active must be blue or green."
+    condition     = contains(["blue", "green"], var.bff.active) && contains(["blue", "green"], var.bff.deploy)
+    error_message = "bff.active and bff.deploy must be blue or green."
   }
   validation {
-    condition     = var.bff.active == "blue" || var.bff.green_suffix != ""
-    error_message = "bff.active is green but there is no green revision (bff.green_suffix)."
+    condition     = (var.bff.active != "green" && var.bff.deploy != "green") || var.bff.green != null
+    error_message = "bff.active or bff.deploy is green but bff.green (suffix, image) is not set."
   }
 }
 
@@ -58,7 +61,7 @@ variable "oidc" {
 }
 
 variable "secret_admin_object_ids" {
-  description = "Entra ID object ids (Rubén) allowed to set the Key Vault secrets. The pipeline can't read them."
+  description = "Entra ID object ids (Rubén) allowed to set the Key Vault secrets. Created by Rubén's first, local apply: the pipeline may not assign this role (G2 guide, step 3)."
   type        = list(string)
 }
 

@@ -26,7 +26,7 @@ variable "admin_object_ids" {
 }
 
 variable "defender_enabled" {
-  description = "Defender for Containers (SC-500 practice). Charged per vCore-hour: switch on only for the sessions that need it."
+  description = "Defender for Containers (SC-500 practice): subscription-wide plan, charged per vCore-hour. Only for the sessions that need it; `down` turns it off."
   type        = bool
   default     = false
 }

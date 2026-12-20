@@ -20,6 +20,8 @@ locals {
     "finance-crypto" = { path = "crypto", label = "Crypto", order = 2, summary = "Buy and sell crypto assets." }
   } })
   entra = "https://login.microsoftonline.com/${var.oidc.tenant_id}"
+  # The colour whose revision this apply creates (or keeps): see var.bff.
+  bff_deploy = var.bff.deploy == "blue" ? var.bff.blue : var.bff.green
 }
 
 data "azurerm_client_config" "current" {}
@@ -95,6 +97,8 @@ resource "azurerm_role_assignment" "secret_admins" {
 
 # The three micro-frontends: internal only, reached through the edge. Their run-time files
 # (manifests, flags) are Container Apps secrets mounted as files where nginx looks first.
+# Unlike the Kubernetes ConfigMaps, a changed secret reaches the pods only after a restart:
+#   az containerapp revision restart -g <rg> -n finance-banking --revision <active revision>
 resource "azurerm_container_app" "web" {
   for_each                     = local.web_apps
   name                         = each.key
@@ -141,8 +145,11 @@ resource "azurerm_container_app" "web" {
 
   ingress {
     external_enabled = false
-    target_port      = 8080
-    transport        = "http"
+    # The edge calls internal apps over plain HTTP inside the environment; without this the
+    # platform would answer with a redirect to HTTPS. Still reachable only from inside.
+    allow_insecure_connections = true
+    target_port                = 8080
+    transport                  = "http"
     traffic_weight {
       latest_revision = true
       percentage      = 100
@@ -173,13 +180,13 @@ resource "azurerm_container_app" "bff" {
   }
 
   template {
-    revision_suffix = var.bff.active == "blue" ? var.bff.blue_suffix : var.bff.green_suffix
+    revision_suffix = local.bff_deploy.suffix
     min_replicas    = 0
     max_replicas    = 2
 
     container {
       name   = "finance-bff"
-      image  = var.images.finance_bff
+      image  = local.bff_deploy.image
       cpu    = 0.5
       memory = "1Gi"
 
@@ -265,20 +272,23 @@ resource "azurerm_container_app" "bff" {
 
   ingress {
     external_enabled = false
-    target_port      = 8080
-    transport        = "http"
+    # The edge calls internal apps over plain HTTP inside the environment; without this the
+    # platform would answer with a redirect to HTTPS. Still reachable only from inside.
+    allow_insecure_connections = true
+    target_port                = 8080
+    transport                  = "http"
 
     traffic_weight {
       label           = "blue"
-      revision_suffix = var.bff.blue_suffix
+      revision_suffix = var.bff.blue.suffix
       percentage      = var.bff.active == "blue" ? 100 : 0
     }
 
     dynamic "traffic_weight" {
-      for_each = var.bff.green_suffix == "" ? [] : [1]
+      for_each = var.bff.green == null ? [] : [var.bff.green]
       content {
         label           = "green"
-        revision_suffix = var.bff.green_suffix
+        revision_suffix = traffic_weight.value.suffix
         percentage      = var.bff.active == "green" ? 100 : 0
       }
     }

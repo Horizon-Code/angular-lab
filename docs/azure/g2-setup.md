@@ -29,12 +29,16 @@ SA=angularlabtf$RANDOM            # must be globally unique; note the name
 az storage account create -n $SA -g rg-angular-lab-tfstate -l westeurope \
   --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false \
   --allow-shared-key-access false
+# Access to the state by your Entra user (there are no storage keys), before creating the container:
+az role assignment create --role "Storage Blob Data Contributor" \
+  --assignee "$(az ad signed-in-user show --query id -o tsv)" \
+  --scope "$(az storage account show -n $SA -g rg-angular-lab-tfstate --query id -o tsv)"
+sleep 60                          # the role takes a minute to apply
 az storage container create -n tfstate --account-name $SA --auth-mode login
 az storage account blob-service-properties update -n $SA -g rg-angular-lab-tfstate --enable-versioning true
 ```
 
 Copy `infra/terraform/backend.hcl.example` to `infra/terraform/backend.hcl` with that name.
-Give yourself access to the state: role **Storage Blob Data Contributor** on the storage account.
 
 ## 3. An identity for GitHub Actions, without passwords
 
@@ -45,14 +49,16 @@ Give yourself access to the state: role **Storage Blob Data Contributor** on the
 3. Roles for it, on the subscription:
    - **Contributor**.
    - **Role Based Access Control Administrator**, constrained (portal option "Allow user to only
-     assign selected roles") to: *Key Vault Secrets User*, *Key Vault Secrets Officer*,
-     *Azure Kubernetes Service RBAC Cluster Admin*.
+     assign selected roles") to: *Key Vault Secrets User* and *Azure Kubernetes Service RBAC
+     Cluster Admin*. **Not** *Key Vault Secrets Officer*: that role (writing secrets) is given
+     only to you, by your own first apply in step 7, so the pipeline can't give it to itself.
    - **Storage Blob Data Contributor** on the state storage account.
 
 ## 4. GitHub variables (identifiers, not secrets)
 
 Repository → Settings → Secrets and variables → Actions → **Variables**:
 `AZURE_CLIENT_ID` (step 3), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TF_STATE_STORAGE_ACCOUNT`.
+The workflow passes `AZURE_SUBSCRIPTION_ID` to Terraform as `ARM_SUBSCRIPTION_ID`.
 
 ## 5. The database (Neon, free plan)
 
@@ -73,6 +79,7 @@ Fill `infra/terraform/public/terraform.tfvars` from the `.example` next to it (t
 your object id, your e-mail for the budget). Then, from `infra/terraform`:
 
 ```bash
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)   # azurerm 4+ requires it
 terraform -chdir=public init -backend-config=../backend.hcl
 # The Key Vault first, so its secrets exist before the apps that read them:
 terraform -chdir=public apply -target=azurerm_key_vault.this -target=azurerm_role_assignment.secret_admins
@@ -86,27 +93,46 @@ az keyvault secret set --vault-name $KV -n database-url      --value 'jdbc:postg
 az keyvault secret set --vault-name $KV -n database-user     --value '<neon user>'
 az keyvault secret set --vault-name $KV -n database-password --value '<neon password>'
 az keyvault secret set --vault-name $KV -n oidc-client-secret --value '<value from step 6>'
-terraform -chdir=public apply
+terraform -chdir=public apply     # if the first try fails reading Key Vault, wait a minute and repeat:
+                                  # finance-bff's access to Key Vault takes a moment to apply
 terraform -chdir=public output public_url
 ```
 
 Back in `angular-lab-finance-bff` → Authentication → Web redirect URI:
 `<public_url>/api/finance/login/oauth2/code/lab-idp`, and front-channel logout URL `<public_url>/`.
 
+Check that finance-bff sees the public address through the two proxies (the platform's and the
+edge): the `redirect_uri` in this answer must be exactly the one above, with `https`:
+
+```bash
+curl -sI "<public_url>/api/finance/oauth2/authorization/lab-idp" | grep -i '^location'
+```
+
 ## 9. Check the budget
 
-Cost Management → Budgets: `budget-angular-lab`, 10 EUR, alerts at 50 % and 80 % (actual) and
-100 % (forecast) to your e-mail.
+Cost Management → Budgets: `budget-angular-lab`, 10, alerts at 50 % and 80 % (actual) and
+100 % (forecast) to your e-mail. The amount is in the subscription's billing currency (10 USD if
+it bills in dollars). A budget warns; it does not stop anything.
 
 ## AKS practice sessions
 
 `infra/terraform/aks-practice/terraform.tfvars` from its `.example` (your object id), then
-`infra/scripts/aks-practice.sh up`, practise, and `infra/scripts/aks-practice.sh down`.
-`stop` pauses it instead (disks are still charged; nodes are not).
+`IMAGE_TAG=<commit sha> infra/scripts/aks-practice.sh up`, practise, and
+`infra/scripts/aks-practice.sh down`.
+
+- `stop` pauses it instead: nodes stop being charged, but the disks and the public IP are not
+  (about 8–10 EUR/month, the whole budget). Use it for a day or two at most.
+- New subscriptions often allow only 4 vCPUs per region (or per VM family). Two B2s use all of
+  them: ask for a quota increase (Subscription → Usage + quotas) before the Defender session.
+- `defender_enabled = true` switches on Defender for Containers for the **whole subscription**,
+  billed per vCore while any cluster exists; `down` switches it back to Free.
 
 ## Still open before the demo is public
 
 - Demo users in Entra ID and their link to the demo bank client (the current V4 migration links
   the Keycloak users only).
 - Publishing the images to GitHub Container Registry and the deploy workflow (`.github`, needs
-  Rubén's approval).
+  Rubén's approval). Until the images exist, neither the demo nor `aks-practice.sh up` can start.
+- Key Vault accepts connections from the internet (protected by Entra ID and RBAC only). Fine for
+  the lab; a private endpoint would be the production choice.
+- Changing a flag or a manifest on Container Apps needs a restart of that app (Kubernetes doesn't).

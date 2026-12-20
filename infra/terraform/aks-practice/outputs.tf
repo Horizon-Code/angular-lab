@@ -8,7 +8,7 @@ output "resource_group" {
 
 output "get_credentials" {
   description = "Signs kubectl in with Entra ID (needs kubelogin)."
-  value       = "az aks get-credentials -g ${azurerm_resource_group.this.name} -n ${azurerm_kubernetes_cluster.this.name} && kubelogin convert-kubeconfig -l azurecli"
+  value       = "az aks get-credentials --overwrite-existing -g ${azurerm_resource_group.this.name} -n ${azurerm_kubernetes_cluster.this.name} && kubelogin convert-kubeconfig -l azurecli"
 }
 
 output "oidc_issuer_url" {

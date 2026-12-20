@@ -3,11 +3,13 @@ images = {
   shell           = "ghcr.io/horizon-code/angular-lab/shell:<git sha>"
   finance_shell   = "ghcr.io/horizon-code/angular-lab/finance-shell:<git sha>"
   finance_banking = "ghcr.io/horizon-code/angular-lab/finance-banking:<git sha>"
-  finance_bff     = "ghcr.io/horizon-code/angular-lab/finance-bff:<git sha>"
 }
 bff = {
-  active      = "blue"
-  blue_suffix = "<short git sha>"
+  active = "blue"
+  deploy = "blue"
+  blue   = { suffix = "<short git sha>", image = "ghcr.io/horizon-code/angular-lab/finance-bff:<git sha>" }
+  # Next release: green = { suffix = "<new sha>", image = "…:<new sha>" }, deploy = "green";
+  # check it at 0 %; then active = "green".
 }
 oidc = {
   tenant_id = "<Entra tenant id>"
@@ -15,6 +17,6 @@ oidc = {
 }
 secret_admin_object_ids = ["<your Entra user object id>"]
 budget = {
-  start_date     = "2027-01-01T00:00:00Z"
+  start_date     = "2026-12-01T00:00:00Z" # first day of a month; changing it replaces the budget
   contact_emails = ["<your e-mail>"]
 }
