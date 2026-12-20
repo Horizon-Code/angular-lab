@@ -1,0 +1,103 @@
+{{- $public := trimSuffix "/" .Values.publicUrl }}
+{{- $issuer := .Values.oidc.issuer | default (printf "%s/auth/realms/%s" $public .Values.oidc.realm) }}
+{{- $internal := .Values.oidc.backchannel | default (printf "http://keycloak:8180/auth/realms/%s" .Values.oidc.realm) }}
+{{- if and (not .Values.keycloak.enabled) (or (not .Values.oidc.issuer) (not .Values.oidc.backchannel)) }}
+{{- fail "without the in-cluster Keycloak, set oidc.issuer and oidc.backchannel" }}
+{{- end }}
+{{- if not (has .Values.bff.active (list "blue" "green")) }}
+{{- fail "bff.active must be blue or green" }}
+{{- end }}
+{{- if not (index .Values.bff .Values.bff.active).enabled }}
+{{- fail (printf "bff.active is %s but bff.%s.enabled is false: the Service would point at nothing" .Values.bff.active .Values.bff.active) }}
+{{- end }}
+# Blue/green: two Deployments of finance-bff, one Service. The Service's selector names the
+# active colour; switching it is one `helm upgrade --set bff.active=…`, and switching back is
+# the same command. Both colours use the same database, so sessions survive the switch.
+apiVersion: v1
+kind: Service
+metadata:
+  name: finance-bff
+  labels: {{- include "lab.labels" . | nindent 4 }}
+  annotations:
+    lab/active-colour: {{ .Values.bff.active }}
+spec:
+  selector:
+    app.kubernetes.io/name: finance-bff
+    lab/colour: {{ .Values.bff.active }}
+  ports: [{ name: http, port: 8080, targetPort: http }]
+{{- range $colour := list "blue" "green" }}
+{{- $c := index $.Values.bff $colour }}
+{{- if $c.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finance-bff-{{ $colour }}
+  labels: {{- include "lab.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: finance-bff
+    lab/colour: {{ $colour }}
+spec:
+  replicas: {{ $.Values.bff.replicas }}
+  selector:
+    matchLabels: { app.kubernetes.io/name: finance-bff, lab/colour: {{ $colour }} }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: finance-bff, lab/colour: {{ $colour }} }
+    spec:
+      terminationGracePeriodSeconds: 45
+      # Any non-root uid works: app.jar is world-readable and /tmp is an emptyDir. (The image's own
+      # user has no fixed uid, which runAsNonRoot can't verify.)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: finance-bff
+          image: {{ $c.image }}
+          imagePullPolicy: {{ $.Values.images.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 8081 }
+          env:
+            - { name: PORT, value: "8080" }
+            - { name: MANAGEMENT_PORT, value: "8081" }
+            - { name: SPRING_PROFILES_ACTIVE, value: {{ $.Values.bff.profiles | quote }} }
+            - { name: SESSION_COOKIE_SECURE, value: {{ $.Values.bff.sessionCookieSecure | quote }} }
+            - { name: DATABASE_URL, value: {{ $.Values.database.url | default (printf "jdbc:postgresql://postgres:5432/%s" $.Values.postgres.database) | quote }} }
+            - { name: DATABASE_USER, value: {{ $.Values.database.user | default $.Values.postgres.user | quote }} }
+            - name: DATABASE_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $.Values.secrets.database }}, key: password } }
+            - { name: OIDC_ISSUER, value: {{ $issuer | quote }} }
+            - { name: OIDC_TOKEN_URI, value: {{ printf "%s/protocol/openid-connect/token" $internal | quote }} }
+            - { name: OIDC_JWK_SET_URI, value: {{ printf "%s/protocol/openid-connect/certs" $internal | quote }} }
+            - { name: OIDC_CLIENT_ID, value: {{ $.Values.oidc.clientId | quote }} }
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: {{ $.Values.secrets.oidc }}, key: client-secret } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          # Flyway and the JVM take a while on a cold start; until then neither probe below runs.
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: management }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: management }
+            periodSeconds: 5
+          lifecycle:
+            # Leave time for the Service to stop sending traffic before graceful shutdown starts.
+            preStop: { sleep: { seconds: 10 } }
+          resources: {{- toYaml $.Values.bff.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}
+{{- end }}

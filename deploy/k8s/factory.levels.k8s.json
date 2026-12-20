@@ -1,0 +1,48 @@
+{
+  "$comment": "Cluster variant of factory.levels.json for the Kubernetes smoke (plan phase 9, playwright.k8s.config.ts). Same levels, texts and shared packages; only where each remote comes from changes: behind the single entry every micro-frontend is served under /remotes/<name>/ instead of its own port.",
+  "baseUrl": "http://localhost:4200",
+  "levels": [
+    {
+      "name": "shell",
+      "path": "/",
+      "expectText": "Each industry is its own micro-frontend"
+    },
+    {
+      "name": "finance-shell",
+      "path": "/finance",
+      "expectText": "An industry micro-frontend that hosts its own products"
+    },
+    {
+      "name": "finance-banking",
+      "path": "/finance/banking",
+      "expectText": "Buy or sell"
+    }
+  ],
+  "sharedPackages": [
+    {
+      "name": "@angular/core",
+      "pattern": "/_angular_core(\\.[A-Za-z0-9_-]+)?\\.js(\\?.*)?$"
+    },
+    {
+      "name": "@angular/router",
+      "pattern": "/_angular_router(\\.[A-Za-z0-9_-]+)?\\.js(\\?.*)?$"
+    }
+  ],
+  "remoteDown": [
+    {
+      "remote": "finance-banking",
+      "requestPattern": "/remotes/finance-banking/",
+      "path": "/finance/banking",
+      "expectFallbackText": "Banking is not available right now",
+      "expectStillText": "Signed in as"
+    },
+    {
+      "remote": "finance-shell",
+      "requestPattern": "/remotes/finance-shell/",
+      "path": "/finance",
+      "expectFallbackText": "Finance is not available right now",
+      "expectStillText": "Angular Lab"
+    }
+  ],
+  "staleData": []
+}

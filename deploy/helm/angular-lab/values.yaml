@@ -1,0 +1,106 @@
+# Defaults for a local or CI cluster (kind). Nothing here is a secret: passwords and the OIDC
+# client secret come from Kubernetes Secrets created outside the chart (see secrets below).
+
+# The one address the browser uses. Every remote entry, the sign-in issuer and the redirects
+# are built from it, so the same images run anywhere.
+publicUrl: http://localhost:4200
+
+images:
+  pullPolicy: IfNotPresent
+  shell: angular-lab/shell:local
+  financeShell: angular-lab/finance-shell:local
+  financeBanking: angular-lab/finance-banking:local
+  edge: nginxinc/nginx-unprivileged:1.31.7-alpine
+  # The edge is a public image: pulled even where the lab's own images are loaded by hand (kind).
+  edgePullPolicy: IfNotPresent
+
+# Run-time feature flags of the banking product (features.json, served from a ConfigMap).
+# Changing them updates the ConfigMap only: no new image, no restarted pod.
+features:
+  ordersList: true
+
+# Products each host announces. An announced product with no entry is shown as "coming soon".
+manifests:
+  shell:
+    finance-shell:
+      path: finance
+      label: Finance
+      order: 1
+      summary: "Banking and crypto journeys: buy and sell, orders, accounts."
+      items: [Banking, Crypto (soon)]
+    health-shell:
+      path: health
+      label: Health
+      order: 2
+      summary: A sibling industry with its own products, added without touching Finance.
+      items: [Appointments, Prescriptions]
+  financeShell:
+    finance-banking:
+      path: banking
+      label: Banking
+      order: 1
+      summary: Buy and sell equities and ETFs; follow, modify and cancel your orders.
+    finance-crypto:
+      path: crypto
+      label: Crypto
+      order: 2
+      summary: Buy and sell crypto assets.
+
+bff:
+  # Which colour the finance-bff Service sends traffic to. Switch with
+  #   helm upgrade … --set bff.active=green
+  # Both colours share the database (sessions included), so signed-in users stay signed in.
+  active: blue
+  blue:
+    enabled: true
+    image: angular-lab/finance-bff:local
+  green:
+    enabled: true
+    image: angular-lab/finance-bff:local
+  replicas: 1
+  # Spring profiles. "faults" lets requests provoke failures: never in production.
+  profiles: ""
+  sessionCookieSecure: true
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 768Mi }
+
+secrets:
+  # Secret with key "password" for the database user (created outside the chart).
+  database: angular-lab-database
+  # Secret with key "client-secret" for the OIDC client finance-bff.
+  oidc: angular-lab-oidc
+  # Secret with key "password" for Keycloak's bootstrap admin (dev/CI only).
+  keycloakAdmin: angular-lab-keycloak-admin
+
+oidc:
+  clientId: finance-bff
+  realm: lab
+  # With the in-cluster Keycloak these are derived: the issuer the browser sees is
+  # {publicUrl}/auth/realms/<realm>, and finance-bff's own calls go to the in-cluster address.
+  issuer: ""
+  backchannel: ""
+
+# External database (leave empty to use the in-cluster PostgreSQL below).
+database:
+  url: ""
+  user: ""
+
+postgres:
+  # In-cluster PostgreSQL for dev/CI only (data lives as long as the pod). In Azure: a managed server.
+  enabled: true
+  image: postgres:18
+  database: finance
+  user: finance
+
+keycloak:
+  # In-cluster identity provider for dev/CI only, under {publicUrl}/auth. In Azure: Microsoft Entra ID.
+  enabled: true
+  image: quay.io/keycloak/keycloak:26.8.2
+  # ConfigMap with the realm file (lab-realm.json), created outside the chart from infra/keycloak.
+  realmConfigMap: angular-lab-realm
+
+web:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 64Mi }

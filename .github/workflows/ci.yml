@@ -103,3 +103,84 @@ jobs:
       - if: always()
         run: docker compose down -v
 
+
+  kubernetes:
+    # Plan phase 9 (approved by Rubén, 20 Dec 2026): the same images on Kubernetes, behind one entry,
+    # with a blue/green switch of finance-bff and a feature flag changed at run time.
+    name: Kubernetes (kind + Helm)
+    needs: [build-and-test, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build the images (build once, deploy many)
+        run: |
+          npm run build
+          for app in shell finance-shell finance-banking; do
+            docker build -f deploy/docker/web.Dockerfile --build-arg APP=$app -t angular-lab/$app:ci .
+          done
+          docker build -t angular-lab/finance-bff:ci server/finance-bff
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.3
+      - uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+          cluster_name: lab
+      - name: Load the images into the cluster
+        run: |
+          for image in shell finance-shell finance-banking finance-bff; do
+            kind load docker-image angular-lab/$image:ci --name lab
+          done
+      - name: Secrets and realm (by reference; generated per run, never in the repo)
+        run: |
+          kubectl create secret generic angular-lab-database --from-literal=password="$(openssl rand -hex 16)"
+          kubectl create secret generic angular-lab-keycloak-admin --from-literal=password="$(openssl rand -hex 16)"
+          # The demo realm's client secret: read from the realm file, which only exists for dev/CI.
+          kubectl create secret generic angular-lab-oidc --from-literal=client-secret="$(jq -r '.clients[] | select(.clientId=="finance-bff") | .secret' infra/keycloak/lab-realm.json)"
+          kubectl create configmap angular-lab-realm --from-file=infra/keycloak/lab-realm.json
+      - name: Install (blue active)
+        run: |
+          helm lint deploy/helm/angular-lab
+          helm install lab deploy/helm/angular-lab -f deploy/k8s/values-ci.yaml --wait --timeout 10m
+          kubectl get pods -o wide
+      - name: Single entry
+        run: |
+          kubectl port-forward svc/edge 4200:8080 > /tmp/port-forward.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fs http://localhost:4200/healthz > /dev/null && break; sleep 1; done
+          curl -fsS http://localhost:4200/api/finance/health
+          curl -fsS http://localhost:4200/remotes/finance-shell/remoteEntry.json > /dev/null
+          curl -fsS http://localhost:4200/auth/realms/lab/.well-known/openid-configuration | jq -e '.issuer == "http://localhost:4200/auth/realms/lab"'
+      - name: Smoke of the three levels (blue)
+        run: |
+          curl -fs http://localhost:4200/healthz > /dev/null || { echo "the port-forward to the edge died"; cat /tmp/port-forward.log; exit 1; }
+          npx playwright test -c playwright.k8s.config.ts
+      - name: Switch finance-bff to green
+        run: |
+          helm upgrade lab deploy/helm/angular-lab -f deploy/k8s/values-ci.yaml --set bff.active=green --wait --timeout 5m
+          ./deploy/k8s/check-active-colour.sh green
+      - name: Smoke of the three levels (green)
+        run: |
+          curl -fs http://localhost:4200/healthz > /dev/null || { echo "the port-forward to the edge died"; cat /tmp/port-forward.log; exit 1; }
+          npx playwright test -c playwright.k8s.config.ts
+      - name: Switch back to blue (the rollback is the same command)
+        run: |
+          helm upgrade lab deploy/helm/angular-lab -f deploy/k8s/values-ci.yaml --set bff.active=blue --wait --timeout 5m
+          ./deploy/k8s/check-active-colour.sh blue
+      - name: Feature flag at run time (no new image, no restarted pod)
+        run: ./deploy/k8s/check-feature-flag.sh
+      - if: failure()
+        run: |
+          cat /tmp/port-forward.log || true
+          kubectl get pods,svc,endpointslices -o wide || true
+          kubectl describe pods | tail -120 || true
+          for d in edge shell finance-shell finance-banking finance-bff-blue finance-bff-green keycloak postgres; do
+            echo "===== $d"; kubectl logs deploy/$d --tail=60 || true
+          done
+          find dist/e2e-k8s -name error-context.md | head -6 | while read f; do echo "===== $f"; head -60 "$f"; done

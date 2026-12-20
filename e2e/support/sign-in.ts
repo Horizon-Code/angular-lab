@@ -11,7 +11,8 @@ export const ANA_STATE = 'dist/e2e/.auth/ana.json';
 
 /** Fills Keycloak's sign-in form (the page the app redirected to) and waits to be back in the app. */
 export async function signInAtProvider(page: Page, user: { username: string; password: string }): Promise<void> {
-  await expect(page).toHaveURL(/localhost:8180\/realms\/lab\/protocol\/openid-connect\/auth/);
+  // Keycloak's own address in compose (localhost:8180), or under /auth behind the single entry (Kubernetes).
+  await expect(page).toHaveURL(/\/realms\/lab\/protocol\/openid-connect\/auth\b/);
   await page.locator('#username').fill(user.username);
   await page.locator('#password').fill(user.password);
   await page.locator('#kc-login').click();

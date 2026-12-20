@@ -1,0 +1,28 @@
+# Run-time files of the micro-frontends, mounted as directories (not subPath) so that a change
+# reaches the running pods without a restart; nginx serves them with Cache-Control: no-store.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shell-runtime
+  labels: {{- include "lab.labels" . | nindent 4 }}
+data:
+  federation.manifest.json: |
+{{ include "lab.manifest" (list . .Values.manifests.shell (list "finance-shell")) | indent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: finance-shell-runtime
+  labels: {{- include "lab.labels" . | nindent 4 }}
+data:
+  finance.manifest.json: |
+{{ include "lab.manifest" (list . .Values.manifests.financeShell (list "finance-banking")) | indent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: finance-banking-runtime
+  labels: {{- include "lab.labels" . | nindent 4 }}
+data:
+  features.json: |
+{{ dict "ordersList" .Values.features.ordersList | toPrettyJson | indent 4 }}
