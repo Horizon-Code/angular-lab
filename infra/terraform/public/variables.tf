@@ -62,6 +62,8 @@ variable "oidc" {
     tenant_id = string
     client_id = string
   })
+  # Not secrets, but kept out of the plan printed in the public Actions logs.
+  sensitive = true
 }
 
 variable "secret_admin_object_ids" {

@@ -21,7 +21,8 @@ Every push to `main` publishes the images to GitHub Container Registry (workflow
 *Publish images*), tagged with the commit SHA. New packages start private: on GitHub → the
 organization's **Packages** → each `angular-lab/*` package → Package settings → **Change
 visibility → Public** (shell, finance-shell, finance-banking, finance-bff, nginx-unprivileged).
-Container Apps and the practice cluster then pull them without any password.
+Container Apps and the practice cluster then pull them without any password. (If the option is
+greyed out, an organization owner must first allow public packages in the organization settings.)
 
 ## 1. Subscription
 
@@ -65,14 +66,17 @@ Copy `infra/terraform/backend.hcl.example` to `infra/terraform/backend.hcl` with
 ## 4. GitHub variables (identifiers, not secrets)
 
 Repository → Settings → Secrets and variables → Actions → **Variables**:
-`AZURE_CLIENT_ID` (step 3), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TF_STATE_STORAGE_ACCOUNT`.
+`AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TF_STATE_STORAGE_ACCOUNT`.
 The workflow passes `AZURE_SUBSCRIPTION_ID` to Terraform as `ARM_SUBSCRIPTION_ID`.
 
-One more variable, `TF_PUBLIC_TFVARS`: the content of your `public/terraform.tfvars` **without**
-`images` and `bff` (the workflow sets those for each release) — that is `oidc`,
-`secret_admin_object_ids` and `budget`. Only people with access to the repository settings see it.
+**Not yet `AZURE_CLIENT_ID`:** it is the switch that turns the Azure deploy on. Set it only at the
+end of step 8, after your first apply; before that, a push to `main` would start an apply that
+can't work yet.
 
-Until `AZURE_CLIENT_ID` exists, the Deploy workflow only publishes images and skips Azure.
+And one **secret** (Secrets tab, not Variables — the repo and its Actions logs are public, and
+only secrets are masked): `TF_PUBLIC_TFVARS`, the content of your `public/terraform.tfvars`
+**without** `images` and `bff` (the workflow sets those for each release): `oidc`,
+`secret_admin_object_ids` and `budget`.
 
 ## 5. The database (Neon, free plan)
 
@@ -91,7 +95,8 @@ host, database, user, password. The JDBC URL is
 
 Fill `infra/terraform/public/terraform.tfvars` from the `.example` next to it (tenant, client id,
 your object id, your e-mail for the budget; for `images` and `bff`, the SHA of the latest commit
-on `main`, whose images step 0b made public). Then, from `infra/terraform`:
+on `main`, whose images step 0b made public; the revision suffix is `v` + the first 7 characters
+of that SHA, as the workflow names them — a suffix must start with a letter). Then, from `infra/terraform`:
 
 ```bash
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)   # azurerm 4+ requires it
@@ -123,10 +128,14 @@ edge): the `redirect_uri` in this answer must be exactly the one above, with `ht
 curl -sI "<public_url>/api/finance/oauth2/authorization/lab-idp" | grep -i '^location'
 ```
 
-From now on the **Deploy** workflow does the releases:
+Now set the GitHub variable `AZURE_CLIENT_ID` (step 3's client id). From then on the **Deploy**
+workflow does the releases:
 - every push to `main` updates the three micro-frontends and puts the new finance-bff in the idle
   colour at 0 % of the traffic, once its revision is provisioned;
-- Actions → Deploy → Run workflow → `switch` sends the traffic to it; `rollback` sends it back.
+- Actions → Deploy → Run workflow → `switch` checks that candidate again and sends the traffic to it;
+- `rollback` sends the traffic back to the previous release — **only until the next push to
+  `main`**, which replaces the idle colour with a new candidate (the workflow refuses then).
+- `switch` and `rollback` move finance-bff only: the micro-frontends stay on the latest images.
 
 Your local state and the workflow's are the same (remote state), so after step 8 you don't need
 to apply by hand again.
