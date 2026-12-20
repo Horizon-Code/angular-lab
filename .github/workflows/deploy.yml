@@ -135,8 +135,9 @@ jobs:
           cat infra/terraform/public/release.auto.tfvars.json
       - name: Check the candidate before sending it traffic
         if: env.STEP == 'switch'
-        run: ./.github/scripts/check-bff-revision.sh "$($TF output -raw resource_group)" \
-          "finance-bff--$(jq -r '.bff[.bff.active].suffix' infra/terraform/public/release.auto.tfvars.json)"
+        run: |
+          ./.github/scripts/check-bff-revision.sh "$($TF output -raw resource_group)" \
+            "finance-bff--$(jq -r '.bff[.bff.active].suffix' infra/terraform/public/release.auto.tfvars.json)"
       - name: Apply
         run: |
           $TF apply -input=false -auto-approve \
@@ -144,24 +145,8 @@ jobs:
       - name: Check the new finance-bff revision
         if: env.STEP == 'deploy-idle'
         run: |
-          rg=$($TF output -raw resource_group)
-          colour=$(jq -r '.bff.deploy' infra/terraform/public/release.auto.tfvars.json)
-          rev="finance-bff--$(jq -r ".bff.$colour.suffix" infra/terraform/public/release.auto.tfvars.json)"
-          # A revision at 0 % scales to zero, so it may never report "Healthy": what must not
-          # happen is a failed provisioning or an unhealthy state. (Not tried on Azure yet.)
-          for _ in $(seq 1 40); do
-            read -r prov health < <(az containerapp revision show -g "$rg" -n finance-bff --revision "$rev" \
-              --query "[properties.provisioningState, properties.healthState]" -o tsv | tr '\n' ' ')
-            echo "$rev: provisioning=$prov health=$health"
-            [ "$prov" = "Provisioned" ] && [ "$health" != "Unhealthy" ] && exit 0
-            [ "$prov" = "Failed" ] && break
-            sleep 15
-          done
-          echo "the new revision did not come up: traffic stays where it is"; exit 1
-      - name: Check the new finance-bff revision
-        if: env.STEP == 'deploy-idle'
-        run: ./.github/scripts/check-bff-revision.sh "$($TF output -raw resource_group)" \
-          "finance-bff--$(jq -r '.bff[.bff.deploy].suffix' infra/terraform/public/release.auto.tfvars.json)"
+          ./.github/scripts/check-bff-revision.sh "$($TF output -raw resource_group)" \
+            "finance-bff--$(jq -r '.bff[.bff.deploy].suffix' infra/terraform/public/release.auto.tfvars.json)"
       - name: Where it is
         run: |
           echo "Public address: $($TF output -raw public_url)"
