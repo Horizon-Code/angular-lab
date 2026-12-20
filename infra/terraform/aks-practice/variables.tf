@@ -25,6 +25,15 @@ variable "admin_object_ids" {
   type        = list(string)
 }
 
+variable "api_allowed_cidrs" {
+  description = "Addresses allowed to reach the cluster's API server, e.g. [\"<your public IP>/32\"]. The practice script fills in your current IP."
+  type        = list(string)
+  validation {
+    condition     = length(var.api_allowed_cidrs) > 0
+    error_message = "List at least one address: an API server open to the whole internet is what this practice avoids."
+  }
+}
+
 variable "defender_enabled" {
   description = "Defender for Containers (SC-500 practice): subscription-wide plan, charged per vCore-hour. Only for the sessions that need it; `down` turns it off."
   type        = bool

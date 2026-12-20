@@ -21,6 +21,9 @@ init() {
   # azurerm 4+ no longer takes the Azure CLI's default subscription.
   ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
   export ARM_SUBSCRIPTION_ID
+  # Only this machine's public address may reach the cluster's API server.
+  TF_VAR_api_allowed_cidrs="[\"$(curl -fsS https://api.ipify.org)/32\"]"
+  export TF_VAR_api_allowed_cidrs
   $TF init -input=false -backend-config=../backend.hcl > /dev/null
 }
 

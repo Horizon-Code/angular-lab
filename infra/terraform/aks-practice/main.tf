@@ -78,6 +78,11 @@ resource "azurerm_kubernetes_cluster" "this" {
     network_policy      = "cilium"
   }
 
+  # Only your own address reaches the API server (kubectl).
+  api_server_access_profile {
+    authorized_ip_ranges = var.api_allowed_cidrs
+  }
+
   azure_policy_enabled = true
 
   key_vault_secrets_provider {

@@ -122,6 +122,61 @@ jobs:
             terraform -chdir=infra/terraform/$stack validate
           done
 
+  trivy:
+    # Approved by Rubén (20 Dec 2026): vulnerabilities in the four images and misconfigurations in
+    # Dockerfiles, the Helm chart and Terraform. Fails on CRITICAL/HIGH (images: only those with a
+    # fix available). Results also go to the repository's Security tab.
+    # Trivy is installed from its release with the checksum checked, not through a third-party action.
+    name: Security scan (Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      TRIVY_VERSION: 0.77.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Trivy (pinned, checksum verified)
+        run: |
+          cd "$RUNNER_TEMP"
+          base=https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION
+          curl -fsSLO "$base/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL "$base/trivy_${TRIVY_VERSION}_checksums.txt" | grep "Linux-64bit.tar.gz$" | sha256sum -c -
+          tar xzf "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the images
+        run: |
+          npm run build
+          for app in shell finance-shell finance-banking; do
+            docker build -f deploy/docker/web.Dockerfile --build-arg APP=$app -t angular-lab/$app:scan .
+          done
+          docker build -t angular-lab/finance-bff:scan server/finance-bff
+      - name: Scan
+        run: |
+          mkdir -p sarif
+          status=0
+          # Configuration: Dockerfiles, Helm chart, Terraform.
+          trivy config --skip-dirs node_modules,dist,.factory,.angular \
+            --format sarif --output sarif/config.sarif .
+          trivy config --skip-dirs node_modules,dist,.factory,.angular \
+            --severity CRITICAL,HIGH --exit-code 1 . || status=1
+          # Images: known vulnerabilities with a fix available.
+          for app in shell finance-shell finance-banking finance-bff; do
+            trivy image --format sarif --output sarif/$app.sarif angular-lab/$app:scan
+            trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 angular-lab/$app:scan || status=1
+          done
+          exit $status
+      - if: always() && github.event_name == 'push' || (always() && github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif
+          category: trivy
+
   kubernetes:
     # Plan phase 9 (approved by Rubén, 20 Dec 2026): the same images on Kubernetes, behind one entry,
     # with a blue/green switch of finance-bff and a feature flag changed at run time.

@@ -15,8 +15,19 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: postgres }
     spec:
+      # The image's own postgres user; the data directory is an emptyDir it can write.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: postgres
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            readOnlyRootFilesystem: true
           image: {{ .Values.postgres.image }}
           env:
             - { name: POSTGRES_DB, value: {{ .Values.postgres.database | quote }} }
@@ -32,8 +43,15 @@ spec:
             limits: { memory: 512Mi }
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql }
+            # The only other places PostgreSQL writes: its socket and temporary files.
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
       volumes:
         - name: data
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
 ---
 apiVersion: v1
@@ -62,8 +80,17 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: keycloak }
     spec:
+      # The image's own keycloak user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: keycloak
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
           image: {{ .Values.keycloak.image }}
           args: [start-dev, --import-realm, --http-port=8180]
           env:

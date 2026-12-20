@@ -9,3 +9,5 @@ ARG APP
 COPY deploy/docker/nginx-web.conf /etc/nginx/conf.d/default.conf
 COPY dist/${APP}/browser /usr/share/nginx/html
 EXPOSE 8080
+# The base image already runs as nginx (uid 101); said here so nothing can change it silently.
+USER 101
