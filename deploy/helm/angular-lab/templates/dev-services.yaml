@@ -91,6 +91,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
+            readOnlyRootFilesystem: true
           image: {{ .Values.keycloak.image }}
           args: [start-dev, --import-realm, --http-port=8180]
           env:
@@ -118,8 +119,19 @@ spec:
             requests: { cpu: 100m, memory: 512Mi }
             limits: { memory: 1Gi }
           volumeMounts:
+            # Where Keycloak writes in dev mode: its data (H2, caches), the server build it runs
+            # at start-up, and temporary files. Everything else is read-only.
+            - { name: data, mountPath: /opt/keycloak/data }
             - { name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }
+            - { name: build, mountPath: /opt/keycloak/lib/quarkus }
+            - { name: tmp, mountPath: /tmp }
       volumes:
+        - name: data
+          emptyDir: {}
+        - name: build
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: realm
           configMap: { name: {{ .Values.keycloak.realmConfigMap }} }
 ---
