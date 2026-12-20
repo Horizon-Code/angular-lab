@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+# Real values (tenant, e-mails, object ids) stay on Rubén's machine or in GitHub variables.
+*.tfvars
+!*.tfvars.example
+backend.hcl
+crash.log

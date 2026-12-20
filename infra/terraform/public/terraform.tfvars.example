@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars (git-ignored). Identifiers only: no secret goes here.
+images = {
+  shell           = "ghcr.io/horizon-code/angular-lab/shell:<git sha>"
+  finance_shell   = "ghcr.io/horizon-code/angular-lab/finance-shell:<git sha>"
+  finance_banking = "ghcr.io/horizon-code/angular-lab/finance-banking:<git sha>"
+}
+bff = {
+  active = "blue"
+  deploy = "blue"
+  blue   = { suffix = "<short git sha>", image = "ghcr.io/horizon-code/angular-lab/finance-bff:<git sha>" }
+  # Next release: green = { suffix = "<new sha>", image = "…:<new sha>" }, deploy = "green";
+  # check it at 0 %; then active = "green".
+}
+oidc = {
+  tenant_id = "<Entra tenant id>"
+  client_id = "<client id of the angular-lab-finance-bff app registration>"
+}
+secret_admin_object_ids = ["<your Entra user object id>"]
+budget = {
+  start_date     = "2026-12-01T00:00:00Z" # first day of a month; changing it replaces the budget
+  contact_emails = ["<your e-mail>"]
+}
