@@ -25,6 +25,8 @@ variable "bff" {
     Blue/green of finance-bff with Container Apps revisions. Each colour is one revision
     ({suffix, image}). "deploy" is the colour whose revision Terraform creates or keeps;
     "active" is the colour that gets 100 % of the traffic. A release, in two applies:
+      (The Deploy workflow does both steps: deploy-idle on every push to main, switch and
+      rollback by hand.)
       1. deploy = the idle colour with the new {suffix, image}; it starts at 0 %, reachable
          through its label (<app>---<label>) for checks;
       2. active = that colour. Rolling back is setting active back: the old revision is still running.

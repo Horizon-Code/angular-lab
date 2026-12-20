@@ -1,0 +1,149 @@
+# Plan phase 10 (approved by Rubén, 20 Dec 2026): build once, deploy many.
+#
+# On every push to main: publish the images to GitHub Container Registry (tag = commit SHA).
+# Then, only once Azure is set up (gate G2: the AZURE_* variables exist), deploy to Container Apps:
+# the micro-frontends are updated in place; finance-bff's new version goes to the idle colour at
+# 0 % of the traffic (blue/green). Moving the traffic is a manual run of this workflow:
+#   step = switch    → the candidate gets 100 %
+#   step = rollback  → back to the other colour (its revision is still running)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "deploy-idle (new version at 0 %), switch (send traffic to it) or rollback"
+        type: choice
+        options: [deploy-idle, switch, rollback]
+        default: deploy-idle
+      image_tag:
+        description: "Commit SHA of the images (deploy-idle only; empty = this commit)"
+        required: false
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/horizon-code/angular-lab
+
+jobs:
+  images:
+    name: Publish images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (tag = commit SHA)
+        run: |
+          for app in shell finance-shell finance-banking; do
+            docker build -f deploy/docker/web.Dockerfile --build-arg APP=$app -t $REGISTRY/$app:$GITHUB_SHA .
+            docker push $REGISTRY/$app:$GITHUB_SHA
+          done
+          docker build -t $REGISTRY/finance-bff:$GITHUB_SHA server/finance-bff
+          docker push $REGISTRY/finance-bff:$GITHUB_SHA
+          # The edge's nginx, copied here so that cold starts don't depend on Docker Hub's limits.
+          docker pull nginxinc/nginx-unprivileged:1.31.7-alpine
+          docker tag nginxinc/nginx-unprivileged:1.31.7-alpine $REGISTRY/nginx-unprivileged:1.31.7-alpine
+          docker push $REGISTRY/nginx-unprivileged:1.31.7-alpine
+
+  azure:
+    name: Container Apps
+    needs: [images]
+    # Runs after the images on a push, or alone when started by hand; never before G2.
+    if: always() && vars.AZURE_CLIENT_ID != '' && (needs.images.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # GitHub's short-lived token for the federated credential: no password
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      STEP: ${{ inputs.step || 'deploy-idle' }}
+      TAG: ${{ inputs.image_tag || github.sha }}
+      TF: terraform -chdir=infra/terraform/public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Init (remote state)
+        run: |
+          $TF init -input=false \
+            -backend-config="resource_group_name=rg-angular-lab-tfstate" \
+            -backend-config="storage_account_name=${{ vars.TF_STATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=tfstate"
+      - name: Values that are not in the repo (tenant, client id, object ids, budget e-mail)
+        env:
+          TFVARS: ${{ vars.TF_PUBLIC_TFVARS }}
+        run: printf '%s\n' "$TFVARS" > infra/terraform/public/terraform.tfvars
+      - name: Work out the release (blue/green)
+        run: |
+          current=$($TF output -json bff 2>/dev/null || echo null)
+          image="$REGISTRY/finance-bff:$TAG"
+          suffix="v${TAG:0:7}"
+          jq -n --argjson cur "$current" --arg step "$STEP" --arg image "$image" --arg suffix "$suffix" '
+            def other(c): if c == "blue" then "green" else "blue" end;
+            if $cur == null then
+              # First deployment: blue only.
+              {active: "blue", deploy: "blue", blue: {suffix: $suffix, image: $image}}
+            elif $step == "deploy-idle" then
+              ($cur | other(.active)) as $idle
+              | $cur | .deploy = $idle | .[$idle] = {suffix: $suffix, image: $image}
+            elif $step == "switch" then
+              if $cur.deploy == $cur.active then error("nothing to switch to: run deploy-idle first") else $cur | .active = .deploy end
+            else
+              ($cur | other(.active)) as $prev
+              | if $cur[$prev] == null then error("no other colour to roll back to") else $cur | .active = $prev end
+            end
+            | {bff: (. | with_entries(select(.value != null)))}' > infra/terraform/public/release.auto.tfvars.json
+          cat infra/terraform/public/release.auto.tfvars.json
+      - name: Apply
+        run: |
+          $TF apply -input=false -auto-approve \
+            -var "images={shell=\"$REGISTRY/shell:$TAG\",finance_shell=\"$REGISTRY/finance-shell:$TAG\",finance_banking=\"$REGISTRY/finance-banking:$TAG\",edge=\"$REGISTRY/nginx-unprivileged:1.31.7-alpine\"}"
+      - name: Check the new finance-bff revision
+        if: env.STEP == 'deploy-idle'
+        run: |
+          rg=$($TF output -raw resource_group)
+          colour=$(jq -r '.bff.deploy' infra/terraform/public/release.auto.tfvars.json)
+          rev="finance-bff--$(jq -r ".bff.$colour.suffix" infra/terraform/public/release.auto.tfvars.json)"
+          # A revision at 0 % scales to zero, so it may never report "Healthy": what must not
+          # happen is a failed provisioning or an unhealthy state. (Not tried on Azure yet.)
+          for _ in $(seq 1 40); do
+            read -r prov health < <(az containerapp revision show -g "$rg" -n finance-bff --revision "$rev" \
+              --query "[properties.provisioningState, properties.healthState]" -o tsv | tr '\n' ' ')
+            echo "$rev: provisioning=$prov health=$health"
+            [ "$prov" = "Provisioned" ] && [ "$health" != "Unhealthy" ] && exit 0
+            [ "$prov" = "Failed" ] && break
+            sleep 15
+          done
+          echo "the new revision did not come up: traffic stays where it is"; exit 1
+      - name: Where it is
+        run: |
+          echo "Public address: $($TF output -raw public_url)"
+          $TF output -json bff | jq '{active, deploy}'

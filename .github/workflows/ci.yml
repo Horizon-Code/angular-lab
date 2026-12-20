@@ -104,6 +104,24 @@ jobs:
         run: docker compose down -v
 
 
+  terraform:
+    # Plan phase 10 (approved by Rubén, 20 Dec 2026): the Azure code must stay valid and formatted.
+    # No Azure access here: init without the remote state.
+    name: Terraform (fmt, validate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+      - run: terraform -chdir=infra/terraform fmt -recursive -check
+      - name: Validate both stacks
+        run: |
+          for stack in public aks-practice; do
+            terraform -chdir=infra/terraform/$stack init -backend=false -input=false
+            terraform -chdir=infra/terraform/$stack validate
+          done
+
   kubernetes:
     # Plan phase 9 (approved by Rubén, 20 Dec 2026): the same images on Kubernetes, behind one entry,
     # with a blue/green switch of finance-bff and a feature flag changed at run time.

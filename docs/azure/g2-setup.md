@@ -15,6 +15,14 @@ database; AKS only for practice sessions; **10 EUR/month cap** for the whole sub
 
 `az` (Azure CLI), `terraform` ≥ 1.17, `helm` ≥ 4, `kubectl`, `kubelogin`, `jq`.
 
+## 0b. Make the images public (once)
+
+Every push to `main` publishes the images to GitHub Container Registry (workflow **Deploy**, job
+*Publish images*), tagged with the commit SHA. New packages start private: on GitHub → the
+organization's **Packages** → each `angular-lab/*` package → Package settings → **Change
+visibility → Public** (shell, finance-shell, finance-banking, finance-bff, nginx-unprivileged).
+Container Apps and the practice cluster then pull them without any password.
+
 ## 1. Subscription
 
 1. Create an Azure account (the new-account credit covers the first month of practice).
@@ -60,6 +68,12 @@ Repository → Settings → Secrets and variables → Actions → **Variables**:
 `AZURE_CLIENT_ID` (step 3), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `TF_STATE_STORAGE_ACCOUNT`.
 The workflow passes `AZURE_SUBSCRIPTION_ID` to Terraform as `ARM_SUBSCRIPTION_ID`.
 
+One more variable, `TF_PUBLIC_TFVARS`: the content of your `public/terraform.tfvars` **without**
+`images` and `bff` (the workflow sets those for each release) — that is `oidc`,
+`secret_admin_object_ids` and `budget`. Only people with access to the repository settings see it.
+
+Until `AZURE_CLIENT_ID` exists, the Deploy workflow only publishes images and skips Azure.
+
 ## 5. The database (Neon, free plan)
 
 Create a Neon project in a European region (no credit card). From its connection details note:
@@ -76,7 +90,8 @@ host, database, user, password. The JDBC URL is
 ## 7. First apply
 
 Fill `infra/terraform/public/terraform.tfvars` from the `.example` next to it (tenant, client id,
-your object id, your e-mail for the budget). Then, from `infra/terraform`:
+your object id, your e-mail for the budget; for `images` and `bff`, the SHA of the latest commit
+on `main`, whose images step 0b made public). Then, from `infra/terraform`:
 
 ```bash
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)   # azurerm 4+ requires it
@@ -108,6 +123,14 @@ edge): the `redirect_uri` in this answer must be exactly the one above, with `ht
 curl -sI "<public_url>/api/finance/oauth2/authorization/lab-idp" | grep -i '^location'
 ```
 
+From now on the **Deploy** workflow does the releases:
+- every push to `main` updates the three micro-frontends and puts the new finance-bff in the idle
+  colour at 0 % of the traffic, once its revision is provisioned;
+- Actions → Deploy → Run workflow → `switch` sends the traffic to it; `rollback` sends it back.
+
+Your local state and the workflow's are the same (remote state), so after step 8 you don't need
+to apply by hand again.
+
 ## 9. Check the budget
 
 Cost Management → Budgets: `budget-angular-lab`, 10, alerts at 50 % and 80 % (actual) and
@@ -131,8 +154,6 @@ it bills in dollars). A budget warns; it does not stop anything.
 
 - Demo users in Entra ID and their link to the demo bank client (the current V4 migration links
   the Keycloak users only).
-- Publishing the images to GitHub Container Registry and the deploy workflow (`.github`, needs
-  Rubén's approval). Until the images exist, neither the demo nor `aks-practice.sh up` can start.
 - Key Vault accepts connections from the internet (protected by Entra ID and RBAC only). Fine for
   the lab; a private endpoint would be the production choice.
 - Changing a flag or a manifest on Container Apps needs a restart of that app (Kubernetes doesn't).

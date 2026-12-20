@@ -11,3 +11,12 @@ output "key_vault_name" {
 output "environment_domain" {
   value = azurerm_container_app_environment.this.default_domain
 }
+
+output "resource_group" {
+  value = azurerm_resource_group.this.name
+}
+
+output "bff" {
+  description = "Colours of finance-bff as deployed; the deploy workflow reads it to plan the next release."
+  value       = var.bff
+}
