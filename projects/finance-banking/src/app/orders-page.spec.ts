@@ -18,6 +18,7 @@ import {
   problemAlreadyPlaced,
   RATES,
 } from '../testing/finance-fixtures';
+import { bankingFeatures, forgetBankingFeatures } from './features';
 import { OrderFlow } from './order-flow';
 import { orderRoutes } from './order.routes';
 
@@ -79,12 +80,20 @@ async function setup(timeoutMs?: number) {
   return { harness, http, router, el, text, button, link, entries, settle, go, answerList };
 }
 
+/** Other feature flags than the shipped ones (the test setup serves those to every test). */
+function serveFeatures(flags: { ordersList: boolean }) {
+  forgetBankingFeatures();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(flags)));
+}
+
 afterEach(() => {
   try {
     TestBed.inject(HttpTestingController).verify();
   } finally {
     document.body.innerHTML = '';
     TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    forgetBankingFeatures();
   }
 });
 
@@ -264,5 +273,43 @@ describe('Entry points (T-15)', () => {
     await settle();
     expect(router.url).toBe('/orders');
     await answerList((req) => req.flush(ORDERS));
+  });
+});
+
+describe('the ordersList feature flag (plan phase 9)', () => {
+  it('off: the ticket shows no Your orders link once the flags are read', async () => {
+    serveFeatures({ ordersList: false });
+    const { http, link, settle, go } = await setup();
+    await go('/');
+    await bankingFeatures();
+    await settle();
+    http.expectOne(`${LIST}/previews/pending`).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne('/api/finance/instruments').flush(INSTRUMENTS);
+    http.expectOne('/api/finance/cash-account').flush(CASH_ACCOUNT);
+    http.expectOne('/api/finance/rates').flush(RATES);
+    await settle();
+    expect(link('Your orders')).toBeUndefined();
+  });
+
+  it('off: "Order placed" offers no View your orders', async () => {
+    serveFeatures({ ordersList: false });
+    const { http, text, link, button, settle, go } = await setup();
+    await go(`/review/${PREVIEW_ID}`);
+    http.expectOne(`${LIST}/previews/${PREVIEW_ID}`).flush(preview());
+    http.expectOne('/api/finance/instruments').flush(INSTRUMENTS);
+    await settle();
+    button('Confirm order')!.click();
+    await settle();
+    http.expectOne(LIST).flush(ORDER_ACCEPTED);
+    await settle();
+    expect(text()).toContain('Order placed');
+    expect(link('View your orders')).toBeUndefined();
+  });
+
+  it('off: the order URLs do not exist, and the list is never read', async () => {
+    serveFeatures({ ordersList: false });
+    const { harness } = await setup();
+    await expect(harness.navigateByUrl('/orders')).rejects.toThrow(/Cannot match any routes/);
+    await expect(harness.navigateByUrl(`/orders/${ORDER_ID}`)).rejects.toThrow(/Cannot match any routes/);
   });
 });

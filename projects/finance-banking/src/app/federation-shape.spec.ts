@@ -74,8 +74,11 @@ describe('banking under a host (federation shape)', () => {
     await settle(5);
     const confirm = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Confirm order');
     expect(confirm).toBeDefined();
-    // Reads made from components already used banking's client.
-    expect(calls.filter((c) => c.method === 'GET').every((c) => c.scenario === 'place-no-response')).toBe(true);
+    // Reads of the API made from components already used banking's client (features.json is a
+    // static file of the product, read with fetch, not an API call).
+    const apiReads = calls.filter((c) => c.method === 'GET' && c.url.includes('/api/finance'));
+    expect(apiReads.length).toBeGreaterThan(0);
+    expect(apiReads.every((c) => c.scenario === 'place-no-response')).toBe(true);
 
     confirm!.click();
     await settle();

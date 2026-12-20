@@ -24,7 +24,8 @@ export function parseFeatures(raw: unknown): BankingFeatures {
 let loaded: Promise<BankingFeatures> | undefined;
 
 export function bankingFeatures(): Promise<BankingFeatures> {
-  loaded ??= fetch(new URL('./features.json', import.meta.url), { cache: 'no-store' })
+  // A file that never answers must not hold the order routes forever: after 5 s, the defaults.
+  loaded ??= fetch(new URL('./features.json', import.meta.url), { cache: 'no-store', signal: AbortSignal.timeout(5_000) })
     .then((response) => (response.ok ? response.json() : undefined))
     .then(parseFeatures, () => DEFAULT_FEATURES);
   return loaded;

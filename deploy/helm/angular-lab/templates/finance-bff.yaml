@@ -1,6 +1,9 @@
 {{- $public := trimSuffix "/" .Values.publicUrl }}
 {{- $issuer := .Values.oidc.issuer | default (printf "%s/auth/realms/%s" $public .Values.oidc.realm) }}
 {{- $internal := .Values.oidc.backchannel | default (printf "http://keycloak:8180/auth/realms/%s" .Values.oidc.realm) }}
+{{- if and (not .Values.keycloak.enabled) (or (not .Values.oidc.issuer) (not .Values.oidc.backchannel)) }}
+{{- fail "without the in-cluster Keycloak, set oidc.issuer and oidc.backchannel" }}
+{{- end }}
 {{- if not (has .Values.bff.active (list "blue" "green")) }}
 {{- fail "bff.active must be blue or green" }}
 {{- end }}
@@ -42,10 +45,14 @@ spec:
       labels: { app.kubernetes.io/name: finance-bff, lab/colour: {{ $colour }} }
     spec:
       terminationGracePeriodSeconds: 45
+      # Any non-root uid works: app.jar is world-readable and /tmp is an emptyDir. (The image's own
+      # user has no fixed uid, which runAsNonRoot can't verify.)
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: finance-bff
           image: {{ $c.image }}

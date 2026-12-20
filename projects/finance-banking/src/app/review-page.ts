@@ -145,7 +145,7 @@ type Placing = 'idle' | 'busy' | 'failed';
           <h2 data-focus tabindex="-1">Order placed</h2>
           <p>Reference: {{ v.orderId }}</p>
           <p>Status: {{ statusText[v.orderStatus] }}</p>
-          @if (features.value()?.ordersList) {
+          @if (features.value()?.ordersList !== false) {
             <p><a routerLink="orders" [relativeTo]="route.parent">View your orders</a></p>
           }
         </section>
@@ -155,7 +155,7 @@ type Placing = 'idle' | 'busy' | 'failed';
           <h2 data-focus tabindex="-1">This order has already been placed</h2>
           <p>Reference: {{ v.orderId }}</p>
           <p>Status: {{ statusText[v.orderStatus] }}</p>
-          @if (features.value()?.ordersList) {
+          @if (features.value()?.ordersList !== false) {
             <p><a routerLink="orders" [relativeTo]="route.parent">View your orders</a></p>
           }
         </section>

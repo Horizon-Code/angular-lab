@@ -36,7 +36,7 @@ type Discarding = 'idle' | 'busy' | 'failed';
   template: `
     <h1 #heading tabindex="-1" [attr.data-focus]="formShown() ? '' : null">Buy or sell</h1>
     <!-- Spec banking-orders, entry points: in every state of the ticket. -->
-    @if (features.value()?.ordersList) {
+    @if (features.value()?.ordersList !== false) {
       <p class="orders-link"><a routerLink="orders">Your orders</a></p>
     }
     @switch (entry()) {

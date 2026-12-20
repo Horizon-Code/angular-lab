@@ -7,8 +7,8 @@ colour="$1"
 want=$(kubectl get pods -l "app.kubernetes.io/name=finance-bff,lab/colour=$colour" \
   -o jsonpath='{range .items[*]}{.status.podIP}{"\n"}{end}' | sort)
 for _ in $(seq 1 30); do
-  got=$(kubectl get endpointslices -l kubernetes.io/service-name=finance-bff \
-    -o jsonpath='{range .items[*].endpoints[?(@.conditions.ready==true)]}{.addresses[0]}{"\n"}{end}' | sort)
+  got=$(kubectl get endpointslices -l kubernetes.io/service-name=finance-bff -o json \
+    | jq -r '.items[].endpoints[]? | select(.conditions.ready) | .addresses[0]' | sort)
   [ -n "$want" ] && [ "$got" = "$want" ] && break
   sleep 2
 done

@@ -11,6 +11,8 @@ images:
   financeShell: angular-lab/finance-shell:local
   financeBanking: angular-lab/finance-banking:local
   edge: nginxinc/nginx-unprivileged:1.31.7-alpine
+  # The edge is a public image: pulled even where the lab's own images are loaded by hand (kind).
+  edgePullPolicy: IfNotPresent
 
 # Run-time feature flags of the banking product (features.json, served from a ConfigMap).
 # Changing them updates the ConfigMap only: no new image, no restarted pod.

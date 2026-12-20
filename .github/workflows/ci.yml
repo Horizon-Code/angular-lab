@@ -158,13 +158,17 @@ jobs:
           curl -fsS http://localhost:4200/remotes/finance-shell/remoteEntry.json > /dev/null
           curl -fsS http://localhost:4200/auth/realms/lab/.well-known/openid-configuration | jq -e '.issuer == "http://localhost:4200/auth/realms/lab"'
       - name: Smoke of the three levels (blue)
-        run: npx playwright test -c playwright.k8s.config.ts
+        run: |
+          curl -fs http://localhost:4200/healthz > /dev/null || { echo "the port-forward to the edge died"; cat /tmp/port-forward.log; exit 1; }
+          npx playwright test -c playwright.k8s.config.ts
       - name: Switch finance-bff to green
         run: |
           helm upgrade lab deploy/helm/angular-lab -f deploy/k8s/values-ci.yaml --set bff.active=green --wait --timeout 5m
           ./deploy/k8s/check-active-colour.sh green
       - name: Smoke of the three levels (green)
-        run: npx playwright test -c playwright.k8s.config.ts
+        run: |
+          curl -fs http://localhost:4200/healthz > /dev/null || { echo "the port-forward to the edge died"; cat /tmp/port-forward.log; exit 1; }
+          npx playwright test -c playwright.k8s.config.ts
       - name: Switch back to blue (the rollback is the same command)
         run: |
           helm upgrade lab deploy/helm/angular-lab -f deploy/k8s/values-ci.yaml --set bff.active=blue --wait --timeout 5m
@@ -173,6 +177,7 @@ jobs:
         run: ./deploy/k8s/check-feature-flag.sh
       - if: failure()
         run: |
+          cat /tmp/port-forward.log || true
           kubectl get pods,svc,endpointslices -o wide || true
           kubectl describe pods | tail -120 || true
           for d in edge shell finance-shell finance-banking finance-bff-blue finance-bff-green keycloak postgres; do

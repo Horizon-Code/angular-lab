@@ -26,6 +26,6 @@ describe('banking feature flags', () => {
     forgetBankingFeatures(); // a new page load after the ConfigMap changed
     fetch.mockResolvedValue(new Response('{"ordersList": true}'));
     expect(await TestBed.runInInjectionContext(() => ordersListEnabled({}, [], {} as never))).toBe(true);
-    expect(fetch.mock.calls[0][1]).toEqual({ cache: 'no-store' });
+    expect(fetch.mock.calls[0][1]).toMatchObject({ cache: 'no-store' });
   });
 });

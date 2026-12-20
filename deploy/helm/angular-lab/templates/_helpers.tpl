@@ -27,9 +27,17 @@ securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
   capabilities: { drop: [ALL] }
+  seccompProfile: { type: RuntimeDefault }
 {{- end -}}
 
 {{- define "lab.edgeConf" -}}
+# The browser's port (4200 behind a port-forward), not nginx's own 8080. Without it finance-bff
+# (forward-headers-strategy native) assumes 80 and builds a redirect URI the provider refuses.
+map $http_host $lab_forwarded_port {
+  ~:(?<port>[0-9]+)$ $port;
+  default            80;
+}
+
 server {
   listen 8080;
   server_tokens off;
@@ -41,6 +49,7 @@ server {
   proxy_set_header Host $http_host;
   proxy_set_header X-Forwarded-Host $http_host;
   proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-Port $lab_forwarded_port;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
   location = /healthz {
