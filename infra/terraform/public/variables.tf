@@ -71,6 +71,12 @@ variable "secret_admin_object_ids" {
   type        = list(string)
 }
 
+variable "key_vault_admin_ips" {
+  description = "Public addresses allowed to set the Key Vault secrets (Rubén's machine), e.g. [\"203.0.113.7/32\"]. Everyone else is refused."
+  type        = list(string)
+  sensitive   = true
+}
+
 variable "budget" {
   description = "Gate G1: Rubén approved 10 EUR/month for the whole subscription (20 Dec 2026)."
   type = object({

@@ -76,7 +76,7 @@ can't work yet.
 And one **secret** (Secrets tab, not Variables — the repo and its Actions logs are public, and
 only secrets are masked): `TF_PUBLIC_TFVARS`, the content of your `public/terraform.tfvars`
 **without** `images` and `bff` (the workflow sets those for each release): `oidc`,
-`secret_admin_object_ids` and `budget`.
+`secret_admin_object_ids`, `key_vault_admin_ips` and `budget`.
 
 ## 5. The database (Neon, free plan)
 
@@ -163,6 +163,11 @@ it bills in dollars). A budget warns; it does not stop anything.
 
 - Demo users in Entra ID and their link to the demo bank client (the current V4 migration links
   the Keycloak users only).
-- Key Vault accepts connections from the internet (protected by Entra ID and RBAC only). Fine for
-  the lab; a private endpoint would be the production choice.
+- **Key Vault's firewall (not tried yet):** the vault refuses everyone except the apps' subnet
+  (service endpoint) and `key_vault_admin_ips`. It is not documented whether Container Apps
+  fetches Key Vault references from inside that subnet. If the first deploy shows finance-bff
+  unable to load its secrets, Container Apps is reading them from outside: plan B is for
+  finance-bff to read Key Vault itself (Spring Cloud Azure, same managed identity), which goes
+  through the subnet. A private endpoint (~7–8 EUR/month) was ruled out by Rubén on 21 Dec 2026.
+- If your public IP changes, update `key_vault_admin_ips` and apply before setting secrets.
 - Changing a flag or a manifest on Container Apps needs a restart of that app (Kubernetes doesn't).

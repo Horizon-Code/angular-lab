@@ -18,6 +18,9 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: {{ .name }} }
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
           image: {{ .image }}

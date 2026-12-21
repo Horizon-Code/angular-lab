@@ -26,6 +26,9 @@ spec:
         # The routes only change with a release: restart the edge when they do.
         checksum/config: {{ include "lab.edgeConf" . | sha256sum | trunc 16 }}
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: nginx
           image: {{ .Values.images.edge }}

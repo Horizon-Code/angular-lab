@@ -16,6 +16,7 @@ oidc = {
   client_id = "<client id of the angular-lab-finance-bff app registration>"
 }
 secret_admin_object_ids = ["<your Entra user object id>"]
+key_vault_admin_ips     = ["<your public IP>/32"] # curl -s https://api.ipify.org
 budget = {
   start_date     = "2026-12-01T00:00:00Z" # first day of a month; changing it replaces the budget
   contact_emails = ["<your e-mail>"]
