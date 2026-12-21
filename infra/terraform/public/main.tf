@@ -53,12 +53,37 @@ resource "azurerm_log_analytics_workspace" "this" {
   tags                = local.tags
 }
 
+# The apps live in a virtual network (free) so that Key Vault can refuse everyone else: the
+# subnet reaches it through a service endpoint (free), which the vault's firewall allows.
+# Rubén chose this over a private endpoint (~7-8 EUR/month) on 21 Dec 2026.
+resource "azurerm_virtual_network" "this" {
+  name                = "vnet-${var.name}"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.this.name
+  address_space       = ["10.40.0.0/16"]
+  tags                = local.tags
+}
+
+resource "azurerm_subnet" "apps" {
+  name                 = "snet-apps"
+  resource_group_name  = azurerm_resource_group.this.name
+  virtual_network_name = azurerm_virtual_network.this.name
+  # A consumption-only environment needs at least a /23.
+  address_prefixes = ["10.40.0.0/23"]
+
+  service_endpoint {
+    service = "Microsoft.KeyVault"
+  }
+}
+
 resource "azurerm_container_app_environment" "this" {
-  name                       = "cae-${var.name}"
-  location                   = var.location
-  resource_group_name        = azurerm_resource_group.this.name
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
-  tags                       = local.tags
+  name                           = "cae-${var.name}"
+  location                       = var.location
+  resource_group_name            = azurerm_resource_group.this.name
+  log_analytics_workspace_id     = azurerm_log_analytics_workspace.this.id
+  infrastructure_subnet_id       = azurerm_subnet.apps.id
+  internal_load_balancer_enabled = false # the edge stays reachable from the internet
+  tags                           = local.tags
 }
 
 # finance-bff reads its secrets from Key Vault with this identity: no secret in Terraform's state.
@@ -79,6 +104,16 @@ resource "azurerm_key_vault" "this" {
   purge_protection_enabled   = false
   soft_delete_retention_days = 7
   tags                       = local.tags
+
+  # Closed by default: only the apps' subnet and the addresses Rubén sets the secrets from.
+  # (Firewall rules apply to reading and writing secrets; Terraform managing the vault itself
+  # is not affected.)
+  network_acls {
+    default_action             = "Deny"
+    bypass                     = "None"
+    virtual_network_subnet_ids = [azurerm_subnet.apps.id]
+    ip_rules                   = var.key_vault_admin_ips
+  }
 }
 
 resource "azurerm_role_assignment" "bff_reads_secrets" {
