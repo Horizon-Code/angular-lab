@@ -171,11 +171,32 @@ jobs:
             trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 angular-lab/$app:scan || status=1
           done
           exit $status
-      - if: always() && github.event_name == 'push' || (always() && github.event.pull_request.head.repo.full_name == github.repository)
+      # One upload per scan: the Security tab accepts one run per category.
+      - if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: sarif
-          category: trivy
+          sarif_file: sarif/config.sarif
+          category: trivy-config
+      - if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/shell.sarif
+          category: trivy-shell
+      - if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/finance-shell.sarif
+          category: trivy-finance-shell
+      - if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/finance-banking.sarif
+          category: trivy-finance-banking
+      - if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/finance-bff.sarif
+          category: trivy-finance-bff
 
   kubernetes:
     # Plan phase 9 (approved by Rubén, 20 Dec 2026): the same images on Kubernetes, behind one entry,
