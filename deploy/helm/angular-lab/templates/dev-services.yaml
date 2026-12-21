@@ -91,7 +91,7 @@ spec:
       initContainers:
         - name: seed-build
           image: {{ .Values.keycloak.image }}
-          command: [/bin/bash, -c, "cp -a /opt/keycloak/lib/quarkus/. /seed/"]
+          command: [/bin/bash, -c, "cp -rv /opt/keycloak/lib/quarkus/. /seed/ | tail -3"]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }

@@ -275,6 +275,6 @@ jobs:
           kubectl get pods,svc,endpointslices -o wide || true
           kubectl describe pods | tail -120 || true
           for d in edge shell finance-shell finance-banking finance-bff-blue finance-bff-green keycloak postgres; do
-            echo "===== $d"; kubectl logs deploy/$d --tail=60 || true
+            echo "===== $d"; kubectl logs deploy/$d --all-containers --prefix --tail=60 || true
           done
           find dist/e2e-k8s -name error-context.md | head -6 | while read f; do echo "===== $f"; head -60 "$f"; done
